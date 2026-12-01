@@ -158,7 +158,7 @@ export const products: Product[] = [
     name: "TRIAL SET",
     tagline: "3 vials. Find your signature.",
     description:
-      "All six CONSCENT house scents in 8ML travel vials. Credit the full amount against your first full-size bottle.",
+      "All three CONSCENT house scents in 8ML travel vials. Credit the full amount against your first full-size bottle.",
     family: "Explore",
     intensity: "MEDIUM",
     gender: "UNISEX",

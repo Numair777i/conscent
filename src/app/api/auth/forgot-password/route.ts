@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
     );
 
     const appUrl =
-      process.env.NEXT_PUBLIC_APP_URL || "https://www.conscentfragrances.com";
+      process.env.NEXT_PUBLIC_APP_URL || "https://conscentfragrances.com";
 
     // Scenario A: User signed up via Google
     if (isGoogleAccount) {

@@ -34,7 +34,7 @@ export async function POST(req: Request) {
     }
 
     const baseUrl =
-      process.env.NEXT_PUBLIC_APP_URL || "https://www.conscentfragrances.com";
+      process.env.NEXT_PUBLIC_APP_URL || "https://conscentfragrances.com";
 
     const createHtml = (unsubUrl: string) => `
       <!DOCTYPE html>

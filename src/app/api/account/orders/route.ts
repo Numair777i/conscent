@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import clientPromise from "@/lib/mongodb";
 
@@ -187,6 +187,67 @@ export async function GET() {
     console.error("Orders GET error:", message);
     return NextResponse.json(
       { success: false, error: message, orders: [] },
+      { status: 500 },
+    );
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const session = await auth();
+    const sessionEmail = session?.user?.email?.toLowerCase().trim();
+    const sessionUserId = session?.user?.id;
+
+    if (!session?.user || !sessionEmail) {
+      return NextResponse.json(
+        { success: false, error: "Unauthorized" },
+        { status: 401 },
+      );
+    }
+
+    const body = await req.json();
+    const rawIds: unknown = body?.localOrderIds;
+    if (!Array.isArray(rawIds) || rawIds.length === 0) {
+      return NextResponse.json({ success: true, linked: 0 });
+    }
+
+    const orderIds = rawIds
+      .filter(
+        (id): id is string => typeof id === "string" && id.trim().length > 0,
+      )
+      .slice(0, 50)
+      .map((id) => id.trim());
+
+    if (orderIds.length === 0) {
+      return NextResponse.json({ success: true, linked: 0 });
+    }
+
+    const client = await clientPromise;
+    const db = client.db();
+
+    // Only link orders that match this user's email and aren't already linked
+    const result = await db.collection("orders").updateMany(
+      {
+        orderId: { $in: orderIds },
+        "customer.email": sessionEmail,
+        $or: [{ userId: { $exists: false } }, { userId: null }, { userId: "" }],
+      },
+      {
+        $set: {
+          userEmail: sessionEmail,
+          ...(sessionUserId ? { userId: sessionUserId } : {}),
+        },
+      },
+    );
+
+    return NextResponse.json({
+      success: true,
+      linked: result.modifiedCount,
+    });
+  } catch (error) {
+    console.error("Sync guest orders error:", error);
+    return NextResponse.json(
+      { success: false, error: "Failed to sync orders" },
       { status: 500 },
     );
   }

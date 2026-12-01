@@ -4,6 +4,7 @@ import { connectDB } from "@/lib/db";
 import { Order } from "@/models/Order";
 import { Resend } from "resend";
 import { formatINR, escapeHtml } from "@/lib/utils";
+import { incrementCouponUsage } from "@/lib/coupons";
 
 interface OrderItem {
   name: string;
@@ -73,7 +74,7 @@ export async function POST(req: NextRequest) {
       await connectDB();
 
       // Atomic "mark as paid": if verify already did it (or another webhook
-      // delivery is running), this returns null and we skip the email.
+      // delivery is running), this returns null and we skip coupon increment & email.
       const order = await Order.findOneAndUpdate(
         { razorpayOrderId, paymentStatus: { $ne: "PAID" } },
         {
@@ -86,6 +87,10 @@ export async function POST(req: NextRequest) {
       );
 
       if (order) {
+        if (order.couponCode) {
+          await incrementCouponUsage(order.couponCode);
+        }
+
         // 4. Send Confirmation Email via Resend
         if (process.env.RESEND_API_KEY && order.customer?.email) {
           try {
@@ -104,8 +109,23 @@ export async function POST(req: NextRequest) {
               )
               .join("");
 
+            const discountRowHtml =
+              order.discount > 0
+                ? '<div style="margin-top: 12px; display: flex; justify-content: space-between; font-size: 13px; color: #34d399;">' +
+                  '<span style="text-transform: uppercase; letter-spacing: 0.1em;">Discount' +
+                  (order.couponCode
+                    ? " (" + escapeHtml(order.couponCode) + ")"
+                    : "") +
+                  "</span>" +
+                  "<strong>−" +
+                  formatINR(order.discount) +
+                  "</strong>" +
+                  "</div>"
+                : "";
+
             const fromEmail =
-              process.env.EMAIL_FROM || "CONSCENT <onboarding@resend.dev>";
+              process.env.EMAIL_FROM ||
+              "CONSCENT Fragrances <orders@conscentfragrances.com>";
 
             await resend.emails.send({
               from: fromEmail,
@@ -132,6 +152,7 @@ export async function POST(req: NextRequest) {
                 '<table style="width: 100%; border-collapse: collapse; font-size: 14px;"><tbody>' +
                 itemsListHtml +
                 "</tbody></table>" +
+                discountRowHtml +
                 '<div style="margin-top: 20px; padding-top: 16px; border-top: 1px solid #262626; display: flex; justify-content: space-between;">' +
                 '<span style="text-transform: uppercase; font-size: 13px; letter-spacing: 0.1em; color: #a1a1aa;">Total Paid</span>' +
                 '<strong style="font-size: 18px; color: #ffffff;">' +

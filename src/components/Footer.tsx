@@ -52,7 +52,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  href="/parfums/trial-set-06"
+                  href="/parfums/trial-set"
                   className="hover:text-brand transition-colors"
                 >
                   Discovery Set / 06

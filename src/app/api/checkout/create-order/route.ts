@@ -6,6 +6,7 @@ import { Order } from "@/models/Order";
 import crypto from "crypto";
 import { products } from "@/data/products";
 import { calculateShipping } from "@/lib/shipping";
+import { validateCoupon } from "@/lib/coupons";
 
 interface ClientOrderItem {
   productId: string;
@@ -52,6 +53,8 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const customer: CustomerPayload = body?.customer;
     const items: ClientOrderItem[] = body?.items;
+    const rawCouponCode: string =
+      typeof body?.couponCode === "string" ? body.couponCode.trim() : "";
 
     if (
       !customer ||
@@ -114,27 +117,46 @@ export async function POST(req: NextRequest) {
       };
     });
 
+    const resolvedUserEmail =
+      session?.user?.email?.toLowerCase().trim() ||
+      customer.email?.toLowerCase().trim();
+
+    await connectDB();
+
+    // 2. Server-side coupon validation (never trust client-calculated discounts)
+    let discount = 0;
+    let appliedCouponCode: string | undefined;
+
+    if (rawCouponCode) {
+      const couponCheck = await validateCoupon({
+        code: rawCouponCode,
+        subtotal: verifiedSubtotal,
+        userEmail: resolvedUserEmail,
+      });
+
+      if (!couponCheck.valid) {
+        throw new OrderValidationError(couponCheck.error);
+      }
+
+      discount = couponCheck.discount;
+      appliedCouponCode = couponCheck.code;
+    }
+
     // Shipping comes from the single rule in lib/shipping.ts
     const shipping = calculateShipping(verifiedSubtotal);
-    const total = verifiedSubtotal + shipping;
+    const total = Math.max(1, verifiedSubtotal - discount + shipping);
 
     // Cryptographically random 6-digit id (Math.random is predictable)
     const customOrderId = `CON-${crypto.randomInt(100000, 1000000)}`;
 
-    // 2. Create order on Razorpay (amount is in paise)
+    // 3. Create order on Razorpay (amount is in paise)
     const razorpayOrder = await razorpay.orders.create({
       amount: Math.round(total * 100),
       currency: "INR",
       receipt: `rcpt_${customOrderId}`.slice(0, 40),
     });
 
-    // 3. Persist order in MongoDB
-    await connectDB();
-
-    const resolvedUserEmail =
-      session?.user?.email?.toLowerCase().trim() ||
-      customer.email?.toLowerCase().trim();
-
+    // 4. Persist order in MongoDB
     const newOrder = await Order.create({
       orderId: customOrderId,
       userId: session?.user?.id || undefined,
@@ -147,6 +169,8 @@ export async function POST(req: NextRequest) {
       },
       items: verifiedItems,
       subtotal: verifiedSubtotal,
+      discount,
+      couponCode: appliedCouponCode,
       shipping,
       total,
       paymentStatus: "PENDING",

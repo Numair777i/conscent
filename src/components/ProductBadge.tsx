@@ -15,7 +15,7 @@ export function ProductBadge({ badge, className = "" }: ProductBadgeProps) {
     case "STARTER":
       return (
         <span
-          className={`inline-flex items-center gap-1.5 rounded-full bg-violet-100/10 text-violet-400 border border-violet-00/30 px-3 py-1 text-[11px] font-bold tracking-[0.2em] uppercase select-none ${className}`}
+          className={`inline-flex items-center gap-1.5 rounded-full bg-violet-100/10 text-violet-400 border border-violet-500/30 px-3 py-1 text-[11px] font-bold tracking-[0.2em] uppercase select-none ${className}`}
         >
           <Compass className="size-3.5 stroke-[2.2]" />
           <span>Starter Pack</span>

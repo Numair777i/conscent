@@ -38,6 +38,8 @@ export interface IOrder extends Document {
   customer: IShippingAddress;
   items: IOrderItem[];
   subtotal: number;
+  discount: number;
+  couponCode?: string;
   shipping: number;
   total: number;
   paymentStatus: PaymentStatus;
@@ -81,6 +83,8 @@ const OrderSchema = new Schema<IOrder>(
       },
     ],
     subtotal: { type: Number, required: true },
+    discount: { type: Number, default: 0 },
+    couponCode: { type: String, uppercase: true, trim: true, index: true },
     shipping: { type: Number, required: true },
     total: { type: Number, required: true },
     paymentStatus: {

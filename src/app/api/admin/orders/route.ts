@@ -123,7 +123,7 @@ export async function PATCH(req: NextRequest) {
       : "Generated upon dispatch (Will update via SMS/Email)";
 
     const appUrl =
-      process.env.NEXT_PUBLIC_APP_URL || "https://www.conscentfragrances.com";
+      process.env.NEXT_PUBLIC_APP_URL || "https://conscentfragrances.com";
 
     // Send Status Update Email via Resend
     if (process.env.RESEND_API_KEY && recipientEmail) {

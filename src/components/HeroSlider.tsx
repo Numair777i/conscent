@@ -30,7 +30,7 @@ const slides = [
     image: lumora,
     eyebrow: "House Collection",
     title: ["SMELL", "LOUD"],
-    copy: "three signature scents. Zero quiet ones.",
+    copy: "Three signature scents. Zero quiet ones.",
     cta: "Browse parfums",
     href: "/parfums/lumora",
   },

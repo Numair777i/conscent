@@ -67,6 +67,7 @@ export function Navbar() {
   if (prevPathname !== pathname) {
     setPrevPathname(pathname);
     setInstantHref(null);
+    setMobileOpen(false);
   }
 
   // Derive active route from pathname
@@ -82,6 +83,10 @@ export function Navbar() {
 
   // ---- Single sliding pill (always mounted, so it can slide) ----
   const navRef = useRef<HTMLElement>(null);
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
+  const mobileNavRef = useRef<HTMLElement>(null);
+  // Time until which the next click is swallowed (see the menu effects below)
+  const swallowClickUntil = useRef(0);
   const [pill, setPill] = useState<PillRect | null>(lastPill);
   const [pillVisible, setPillVisible] = useState(true);
   const [pillInstant, setPillInstant] = useState(true); // true = snap, false = spring
@@ -162,16 +167,65 @@ export function Navbar() {
     return () => clearInterval(timer);
   }, []);
 
+  // Mobile menu behaves like a "back" layer over the page:
+  //  - while it is open, a tap anywhere outside it ONLY closes it. The tap is
+  //    swallowed, so no link, button or hero slide underneath is activated.
+  //  - it also closes when the page starts scrolling, or on Escape.
+  //  - while it is closed, everything works normally.
   useEffect(() => {
-    if (mobileOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
+    if (!mobileOpen) return;
+
+    const startY = window.scrollY;
+    const close = () => setMobileOpen(false);
+
+    const onScroll = () => {
+      if (Math.abs(window.scrollY - startY) > 4) close();
+    };
+    // Capture phase on window: runs before the hero slider, links or buttons
+    // see the touch, so nothing on the page can swallow it first.
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (menuBtnRef.current?.contains(target)) return; // the button toggles itself
+      if (mobileNavRef.current?.contains(target)) return; // taps inside the menu
+      swallowClickUntil.current = performance.now() + 800;
+      e.stopPropagation();
+      close();
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("keydown", onKeyDown);
     return () => {
-      document.body.style.overflow = "";
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("keydown", onKeyDown);
     };
   }, [mobileOpen]);
+
+  // Always on (the menu is already gone by the time the click arrives): swallows
+  // the click that follows a tap which just closed the menu.
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (performance.now() < swallowClickUntil.current) {
+        swallowClickUntil.current = 0;
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    // A swipe/scroll turns into pointercancel and never produces a click
+    const onCancel = () => {
+      swallowClickUntil.current = 0;
+    };
+    window.addEventListener("click", onClick, true);
+    window.addEventListener("pointercancel", onCancel, true);
+    return () => {
+      window.removeEventListener("click", onClick, true);
+      window.removeEventListener("pointercancel", onCancel, true);
+    };
+  }, []);
 
   return (
     <header className="sticky top-0 z-50 w-full bg-ink text-background shadow-xs select-none [-webkit-tap-highlight-color:transparent]">
@@ -203,6 +257,7 @@ export function Navbar() {
       <div className="mx-auto flex h-16 w-full max-w-[1400px] items-center justify-between px-4 sm:px-6">
         {/* Mobile menu trigger */}
         <button
+          ref={menuBtnRef}
           className={cn(
             "-ml-2 flex size-9 items-center justify-center rounded-full md:hidden",
             tactileBtnClass,
@@ -367,9 +422,13 @@ export function Navbar() {
         </div>
       </div>
 
-      {/* Mobile Drawer Navigation */}
+      {/* Mobile Drawer Navigation: absolutely positioned under the header, so it
+          floats over the page (hero etc.) instead of pushing it down */}
       {mobileOpen && (
-        <nav className="border-t border-white/10 md:hidden bg-ink/95 backdrop-blur-md px-4 py-4 space-y-1.5">
+        <nav
+          ref={mobileNavRef}
+          className="absolute inset-x-0 top-full border-t border-white/10 md:hidden bg-ink/95 backdrop-blur-md px-4 py-4 space-y-1.5 shadow-lg animate-in fade-in slide-in-from-top-1 duration-150"
+        >
           {links.map((l) => {
             const active = activeHref === l.href;
             return (

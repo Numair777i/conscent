@@ -6,7 +6,15 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
-import { Check, Plus, MapPin, Loader2, ShieldCheck } from "lucide-react";
+import {
+  Check,
+  Plus,
+  MapPin,
+  Loader2,
+  ShieldCheck,
+  Tag,
+  X,
+} from "lucide-react";
 import { formatINR } from "@/lib/utils";
 import { calculateShipping } from "@/lib/shipping";
 import { cartSubtotal, useCart } from "@/lib/store/cart";
@@ -107,6 +115,14 @@ interface SavedAddress {
   isDefault: boolean;
 }
 
+interface AppliedCoupon {
+  code: string;
+  type: "PERCENTAGE" | "FIXED";
+  value: number;
+  discount: number;
+  message: string;
+}
+
 export default function CheckoutPage() {
   const router = useRouter();
   const { data: session, status } = useSession();
@@ -128,9 +144,24 @@ export default function CheckoutPage() {
   const [detectingLocation, setDetectingLocation] = useState(false);
   const [deliveryEstimate, setDeliveryEstimate] = useState<string | null>(null);
 
+  const [couponInput, setCouponInput] = useState("");
+  const [applyingCoupon, setApplyingCoupon] = useState(false);
+  const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(
+    null,
+  );
+  const [couponError, setCouponError] = useState<string | null>(null);
+
   const subtotal = cartSubtotal(items);
   const shipping = calculateShipping(subtotal);
-  const total = subtotal + shipping;
+  const discount = appliedCoupon?.discount ?? 0;
+  const discountPercent =
+    subtotal > 0 && discount > 0
+      ? appliedCoupon?.type === "PERCENTAGE" &&
+        discount === Math.round((subtotal * appliedCoupon.value) / 100)
+        ? appliedCoupon.value
+        : Math.round((discount / subtotal) * 100)
+      : 0;
+  const total = subtotal > 0 ? Math.max(1, subtotal - discount + shipping) : 0;
 
   const [formData, setFormData] = useState({
     fullName: "",
@@ -214,65 +245,109 @@ export default function CheckoutPage() {
     setShowNewAddressForm(false);
   };
 
+  const handleApplyCoupon = async () => {
+    const code = couponInput.trim().toUpperCase();
+    if (!code) return;
+
+    setApplyingCoupon(true);
+    setCouponError(null);
+    try {
+      const res = await fetch("/api/coupons/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          code,
+          subtotal,
+          email: formData.email || session?.user?.email,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.valid) {
+        setAppliedCoupon(null);
+        setCouponError(data.error || "Invalid coupon code.");
+        return;
+      }
+
+      setAppliedCoupon({
+        code: data.code,
+        type: data.type,
+        value: data.value,
+        discount: data.discount,
+        message: data.message,
+      });
+      setCouponInput(data.code);
+      toast.success(data.message);
+    } catch {
+      setCouponError("Could not validate coupon. Please try again.");
+    } finally {
+      setApplyingCoupon(false);
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponInput("");
+    setCouponError(null);
+  };
+
+  useEffect(() => {
+    if (!appliedCoupon || subtotal <= 0) return;
+
+    let ignore = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/coupons/validate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            code: appliedCoupon.code,
+            subtotal,
+            email: formData.email || session?.user?.email,
+          }),
+        });
+        const data = await res.json();
+        if (ignore) return;
+
+        if (!res.ok || !data.valid) {
+          setAppliedCoupon(null);
+          setCouponError(data.error || "Coupon no longer valid for this cart.");
+        } else if (data.discount !== appliedCoupon.discount) {
+          setAppliedCoupon({
+            code: data.code,
+            type: data.type,
+            value: data.value,
+            discount: data.discount,
+            message: data.message,
+          });
+        }
+      } catch {
+        // Keep current state on transient network errors
+      }
+    })();
+
+    return () => {
+      ignore = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subtotal]);
+
   const lookupPincode = async (rawPin: string) => {
     if (rawPin.length === 6 && !rawPin.startsWith("0")) {
       setCheckingPin(true);
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 4000);
-
       try {
-        const res = await fetch(
-          `https://api.postalpincode.in/pincode/${rawPin}`,
-          {
-            signal: controller.signal,
-          },
-        );
-        clearTimeout(timeoutId);
+        const res = await fetch(`/api/shipping/pincode?pin=${rawPin}`);
         const data = await res.json();
 
-        if (
-          data &&
-          data[0]?.Status === "Success" &&
-          data[0]?.PostOffice?.length
-        ) {
-          const po = data[0].PostOffice[0];
-          const matchedCity = po.District || po.Block || po.Name || "";
-          const matchedState = po.State || "";
-
-          setFormData((prev) => ({
-            ...prev,
-            city: matchedCity,
-            state: matchedState || prev.state,
-          }));
-
-          const cityLower = matchedCity.toLowerCase();
-          const stateLower = matchedState.toLowerCase();
-
-          const isDelhiNCR =
-            stateLower === "delhi" ||
-            ["gurgaon", "gurugram", "noida", "faridabad", "ghaziabad"].some(
-              (d) => cityLower.includes(d),
-            );
-
-          const isMetro = [
-            "mumbai",
-            "bengaluru",
-            "bangalore",
-            "kolkata",
-            "chennai",
-            "hyderabad",
-            "pune",
-            "ahmedabad",
-          ].some((m) => cityLower.includes(m));
-
-          const estimate = isDelhiNCR
-            ? "1–2 business days"
-            : isMetro
-              ? "3–4 business days"
-              : "4–6 business days";
-
-          setDeliveryEstimate(estimate);
-          toast.success(`Verified: ${matchedCity}, ${matchedState}`);
+        if (res.ok && data.serviceable) {
+          if (data.city && data.state) {
+            setFormData((prev) => ({
+              ...prev,
+              city: data.city,
+              state: data.state || prev.state,
+            }));
+            toast.success(`Verified: ${data.city}, ${data.state}`);
+          }
+          setDeliveryEstimate(data.estimatedDays || "3–5 business days");
         } else {
           setDeliveryEstimate("4–6 business days");
         }
@@ -391,6 +466,7 @@ export default function CheckoutPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           customer: submissionData,
+          couponCode: appliedCoupon?.code || undefined,
           items: items.map((i) => ({
             productId: i.productId,
             name: i.name,
@@ -838,6 +914,74 @@ export default function CheckoutPage() {
                 ))}
             </div>
 
+            {/* Coupon Code Box */}
+            <div className="border-border mt-6 border-t pt-5">
+              <label className="text-[11px] font-bold tracking-[0.25em] uppercase text-muted-foreground flex items-center gap-1.5 mb-2">
+                <Tag className="size-3.5 text-brand" />
+                Promo / Coupon Code
+              </label>
+
+              {appliedCoupon ? (
+                <div className="flex items-center justify-between border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 text-xs">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-bold uppercase tracking-wider text-emerald-500">
+                        {appliedCoupon.code}
+                      </span>
+                      {discountPercent > 0 && (
+                        <span className="text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 px-1.5 py-0.5">
+                          {discountPercent}% OFF
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">
+                      You save {formatINR(appliedCoupon.discount)}
+                      {discountPercent > 0 ? ` (${discountPercent}% off)` : ""}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleRemoveCoupon}
+                    className="cursor-pointer text-muted-foreground hover:text-foreground p-1"
+                    aria-label="Remove coupon"
+                  >
+                    <X className="size-4" />
+                  </button>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={couponInput}
+                    onChange={(e) => {
+                      setCouponInput(e.target.value.toUpperCase());
+                      if (couponError) setCouponError(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleApplyCoupon();
+                      }
+                    }}
+                    placeholder="ENTER CODE"
+                    className="border-input focus:border-brand flex-1 border bg-transparent px-3 py-2.5 text-xs font-mono uppercase tracking-widest outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleApplyCoupon}
+                    disabled={applyingCoupon || !couponInput.trim()}
+                    className="bg-brand text-brand-foreground hover:bg-brand/90 cursor-pointer px-4 py-2.5 text-[11px] font-bold tracking-[0.2em] uppercase transition-colors disabled:opacity-50"
+                  >
+                    {applyingCoupon ? "..." : "Apply"}
+                  </button>
+                </div>
+              )}
+
+              {couponError && (
+                <p className="text-xs text-red-500 mt-1.5">{couponError}</p>
+              )}
+            </div>
+
             <div className="border-border mt-6 space-y-2 border-t pt-6 text-sm">
               <div className="flex justify-between">
                 <span className="tracking-[0.15em] uppercase text-muted-foreground">
@@ -845,6 +989,15 @@ export default function CheckoutPage() {
                 </span>
                 <span className="font-bold">{formatINR(subtotal)}</span>
               </div>
+              {discount > 0 && (
+                <div className="flex justify-between text-emerald-500">
+                  <span className="tracking-[0.15em] uppercase">
+                    Discount ({appliedCoupon?.code}
+                    {discountPercent > 0 ? ` · ${discountPercent}% OFF` : ""})
+                  </span>
+                  <span className="font-bold">−{formatINR(discount)}</span>
+                </div>
+              )}
               <div className="flex justify-between">
                 <span className="tracking-[0.15em] uppercase text-muted-foreground">
                   Shipping

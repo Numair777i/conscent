@@ -71,7 +71,7 @@ export default function ShippingPolicy() {
             3. Shipping Rates
           </h2>
           <p className="text-neutral-700 leading-relaxed text-sm md:text-base">
-            Standard surface shipping is complimentary on all orders of ₹1,499
+            Standard surface shipping is complimentary on all orders of ₹399
             and above. A flat shipping fee of ₹99 applies to orders below this
             threshold.
           </p>

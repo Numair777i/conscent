@@ -13,7 +13,7 @@ const FROM_EMAIL = "CONSCENT Fragrances <orders@conscentfragrances.com>";
 const FROM_MARKETING = "CONSCENT Studio <dispatch@news.conscentfragrances.com>";
 
 const APP_URL =
-  process.env.NEXT_PUBLIC_APP_URL || "https://www.conscentfragrances.com";
+  process.env.NEXT_PUBLIC_APP_URL || "https://conscentfragrances.com";
 
 /* =========================================================================
    1. TRANSACTIONAL: ORDER PLACED EMAIL

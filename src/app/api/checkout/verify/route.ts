@@ -4,6 +4,7 @@ import { Resend } from "resend";
 import { connectDB } from "@/lib/db";
 import { Order } from "@/models/Order";
 import { formatINR, escapeHtml } from "@/lib/utils";
+import { incrementCouponUsage } from "@/lib/coupons";
 
 interface OrderItem {
   name: string;
@@ -98,8 +99,8 @@ export async function POST(req: NextRequest) {
     }
 
     // Atomic "mark as paid": only ONE request (verify or webhook) can flip the order
-    // from unpaid to PAID. The other gets null back, so the confirmation email is
-    // never sent twice even if both arrive at the same moment.
+    // from unpaid to PAID. The other gets null back, so the confirmation email and
+    // coupon usage increment never run twice even if both arrive at the same moment.
     const claimed = await Order.findOneAndUpdate(
       { razorpayOrderId, paymentStatus: { $ne: "PAID" } },
       { $set: { paymentStatus: "PAID", razorpayPaymentId } },
@@ -107,6 +108,10 @@ export async function POST(req: NextRequest) {
     );
     const wasAlreadyPaid = !claimed;
     const updatedOrder = claimed ?? existingOrder;
+
+    if (!wasAlreadyPaid && updatedOrder.couponCode) {
+      await incrementCouponUsage(updatedOrder.couponCode);
+    }
 
     // 3. Resolve recipient email defensively and strictly typed
     const plainOrder = (typeof updatedOrder.toObject === "function"
@@ -151,9 +156,17 @@ export async function POST(req: NextRequest) {
           )
           .join("");
 
+        const discountRowHtml =
+          updatedOrder.discount > 0
+            ? `<p style="margin: 4px 0; color: #34d399;">Discount${
+                updatedOrder.couponCode
+                  ? ` (${escapeHtml(updatedOrder.couponCode)})`
+                  : ""
+              }: <strong>−${formatINR(updatedOrder.discount)}</strong></p>`
+            : "";
+
         const appUrl =
-          process.env.NEXT_PUBLIC_APP_URL ||
-          "https://www.conscentfragrances.com";
+          process.env.NEXT_PUBLIC_APP_URL || "https://conscentfragrances.com";
 
         await resend.emails.send({
           from: "CONSCENT Fragrances <orders@conscentfragrances.com>",
@@ -195,6 +208,7 @@ export async function POST(req: NextRequest) {
 
                 <div style="margin-top: 16px; text-align: right; font-size: 14px; color: #bbb;">
                   <p style="margin: 4px 0;">Subtotal: <strong style="color: #fff;">${formatINR(updatedOrder.subtotal)}</strong></p>
+                  ${discountRowHtml}
                   <p style="margin: 4px 0;">Shipping: <strong style="color: #fff;">${updatedOrder.shipping === 0 ? "FREE" : formatINR(updatedOrder.shipping)}</strong></p>
                   <p style="margin: 8px 0; font-size: 18px; color: #e11d48;">Total Paid: <strong>${formatINR(updatedOrder.total)}</strong></p>
                 </div>
