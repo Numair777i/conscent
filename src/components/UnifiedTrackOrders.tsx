@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { formatINR } from "@/lib/utils";
+import { CancelOrderButton } from "@/components/CancelOrderButton";
 import {
   CheckCircle2,
   Clock,
@@ -18,6 +19,7 @@ import {
   Sparkles,
   ChevronDown,
   ChevronUp,
+  XCircle,
 } from "lucide-react";
 
 interface TrackItem {
@@ -30,7 +32,14 @@ interface TrackItem {
 interface TrackOrder {
   orderId: string;
   paymentStatus: string;
-  shippingStatus: "ORDER_PLACED" | "PACKED" | "IN_TRANSIT" | "DELIVERED";
+  shippingStatus:
+    | "ORDER_PLACED"
+    | "PACKED"
+    | "IN_TRANSIT"
+    | "OUT_FOR_DELIVERY"
+    | "DELIVERED"
+    | "CANCELLED"
+    | "RTO";
   trackingNumber?: string;
   total: number;
   createdAt: string;
@@ -207,6 +216,21 @@ function TrackContent({ pageTitle }: { pageTitle: string }) {
     }
   };
 
+  const handleOrderCancelled = (cancelledId: string) => {
+    setUserOrders((prev) =>
+      prev.map((ord) =>
+        ord.orderId === cancelledId
+          ? { ...ord, shippingStatus: "CANCELLED" }
+          : ord,
+      ),
+    );
+    setActiveOrder((prev) =>
+      prev && prev.orderId === cancelledId
+        ? { ...prev, shippingStatus: "CANCELLED" }
+        : prev,
+    );
+  };
+
   const filteredAccountOrders = userOrders.filter((ord) => {
     if (!accountFilter.trim()) return true;
     const q = accountFilter.toLowerCase();
@@ -313,6 +337,7 @@ function TrackContent({ pageTitle }: { pageTitle: string }) {
                       prev === ord.orderId ? null : ord.orderId,
                     )
                   }
+                  onCancelled={() => handleOrderCancelled(ord.orderId)}
                 />
               ))}
             </div>
@@ -422,6 +447,8 @@ function TrackContent({ pageTitle }: { pageTitle: string }) {
                 isExpanded={true}
                 onToggle={() => {}}
                 hideToggleBtn={true}
+                verifier={verificationQuery.trim().toLowerCase()}
+                onCancelled={() => handleOrderCancelled(activeOrder.orderId)}
               />
               <div className="mt-6 flex justify-between items-center">
                 <button
@@ -454,12 +481,17 @@ function OrderCardView({
   isExpanded,
   onToggle,
   hideToggleBtn = false,
+  verifier,
+  onCancelled,
 }: {
   order: TrackOrder;
   isExpanded: boolean;
   onToggle: () => void;
   hideToggleBtn?: boolean;
+  verifier?: string;
+  onCancelled?: () => void;
 }) {
+  const isCancelled = order.shippingStatus === "CANCELLED";
   const matchedStepIndex = steps.findIndex(
     (s) => s.status === order.shippingStatus,
   );
@@ -474,7 +506,7 @@ function OrderCardView({
         }`}
       >
         <div className="space-y-1">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <span className="font-heading text-xl sm:text-2xl font-black tracking-wide">
               {order.orderId}
             </span>
@@ -487,6 +519,11 @@ function OrderCardView({
             >
               {order.paymentStatus}
             </span>
+            {isCancelled && (
+              <span className="text-[10px] font-bold px-2 py-0.5 uppercase tracking-wider border bg-destructive/10 text-destructive border-destructive/20">
+                CANCELLED
+              </span>
+            )}
             <span className="text-xs font-mono text-muted-foreground">
               {new Date(order.createdAt).toLocaleDateString("en-IN", {
                 month: "short",
@@ -526,68 +563,86 @@ function OrderCardView({
 
       {isExpanded && (
         <div className="border-t border-border p-6 sm:p-8 bg-muted/5 space-y-8 animate-in fade-in duration-200">
-          <div className="flex flex-wrap items-center justify-between gap-3 p-4 border border-border bg-background">
-            <div className="flex items-center gap-2">
-              <Truck className="size-4 text-brand" />
-              <span className="text-xs text-muted-foreground uppercase tracking-widest font-bold">
-                Air Waybill (AWB):
-              </span>
-              <span className="text-xs font-mono font-bold">
-                {order.trackingNumber || "Assigned Upon Dispatch"}
-              </span>
+          {isCancelled ? (
+            <div className="flex items-start gap-3 p-4 border border-destructive/30 bg-destructive/5 text-xs">
+              <XCircle className="size-5 text-destructive shrink-0 mt-0.5" />
+              <div>
+                <p className="font-bold uppercase tracking-wider text-destructive">
+                  Order Cancelled
+                </p>
+                <p className="text-muted-foreground mt-1 leading-relaxed">
+                  {order.paymentStatus === "PAID"
+                    ? "This order has been cancelled. Your refund will be credited back to your original payment method within 5–7 business days."
+                    : "This order has been cancelled."}
+                </p>
+              </div>
             </div>
-
-            {order.trackingNumber && (
-              <a
-                href={`https://www.delhivery.com/track/package/${order.trackingNumber}`}
-                target="_blank"
-                rel="noreferrer"
-                className="text-brand hover:underline inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest"
-              >
-                <span>Live Delhivery Status</span>
-                <ExternalLink className="size-3.5" />
-              </a>
-            )}
-          </div>
-
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            {steps.map((step, idx) => {
-              const Icon = step.icon;
-              const isDone = idx <= currentStepIndex;
-              const isCurrent = idx === currentStepIndex;
-
-              return (
-                <div
-                  key={step.label}
-                  className={`border p-4 text-center transition-colors ${
-                    isCurrent
-                      ? "border-brand bg-brand/10 text-foreground font-semibold"
-                      : isDone
-                        ? "border-emerald-500/30 bg-emerald-500/5 text-foreground"
-                        : "border-border opacity-40 text-muted-foreground"
-                  }`}
-                >
-                  <Icon
-                    className={`mx-auto size-6 ${
-                      isCurrent
-                        ? "text-brand"
-                        : isDone
-                          ? "text-emerald-500"
-                          : ""
-                    }`}
-                  />
-                  <p className="mt-2 text-xs font-bold tracking-widest uppercase">
-                    {step.label}
-                  </p>
-                  {isCurrent && (
-                    <span className="inline-block mt-1 text-[9px] uppercase tracking-widest text-brand font-bold animate-pulse">
-                      Active
-                    </span>
-                  )}
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-3 p-4 border border-border bg-background">
+                <div className="flex items-center gap-2">
+                  <Truck className="size-4 text-brand" />
+                  <span className="text-xs text-muted-foreground uppercase tracking-widest font-bold">
+                    Air Waybill (AWB):
+                  </span>
+                  <span className="text-xs font-mono font-bold">
+                    {order.trackingNumber || "Assigned Upon Dispatch"}
+                  </span>
                 </div>
-              );
-            })}
-          </div>
+
+                {order.trackingNumber && (
+                  <a
+                    href={`https://www.delhivery.com/track/package/${order.trackingNumber}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-brand hover:underline inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest"
+                  >
+                    <span>Live Delhivery Status</span>
+                    <ExternalLink className="size-3.5" />
+                  </a>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                {steps.map((step, idx) => {
+                  const Icon = step.icon;
+                  const isDone = idx <= currentStepIndex;
+                  const isCurrent = idx === currentStepIndex;
+
+                  return (
+                    <div
+                      key={step.label}
+                      className={`border p-4 text-center transition-colors ${
+                        isCurrent
+                          ? "border-brand bg-brand/10 text-foreground font-semibold"
+                          : isDone
+                            ? "border-emerald-500/30 bg-emerald-500/5 text-foreground"
+                            : "border-border opacity-40 text-muted-foreground"
+                      }`}
+                    >
+                      <Icon
+                        className={`mx-auto size-6 ${
+                          isCurrent
+                            ? "text-brand"
+                            : isDone
+                              ? "text-emerald-500"
+                              : ""
+                        }`}
+                      />
+                      <p className="mt-2 text-xs font-bold tracking-widest uppercase">
+                        {step.label}
+                      </p>
+                      {isCurrent && (
+                        <span className="inline-block mt-1 text-[9px] uppercase tracking-widest text-brand font-bold animate-pulse">
+                          Active
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
 
           <div className="border-t border-border pt-6">
             <h4 className="text-xs font-bold uppercase tracking-widest mb-3">
@@ -608,6 +663,16 @@ function OrderCardView({
                 </div>
               ))}
             </div>
+          </div>
+
+          <div className="flex justify-end">
+            <CancelOrderButton
+              orderId={order.orderId}
+              shippingStatus={order.shippingStatus}
+              trackingNumber={order.trackingNumber}
+              verifier={verifier}
+              onCancelled={onCancelled}
+            />
           </div>
         </div>
       )}

@@ -43,7 +43,12 @@ interface AdminOrder {
   shipping: number;
   total: number;
   paymentStatus: "PENDING" | "PAID" | "FAILED";
-  shippingStatus: "ORDER_PLACED" | "PACKED" | "IN_TRANSIT" | "DELIVERED";
+  shippingStatus:
+    | "ORDER_PLACED"
+    | "PACKED"
+    | "IN_TRANSIT"
+    | "DELIVERED"
+    | "CANCELLED";
   trackingNumber?: string;
   createdAt: string;
 }
@@ -53,6 +58,7 @@ const SHIPPING_STAGES = [
   "PACKED",
   "IN_TRANSIT",
   "DELIVERED",
+  "CANCELLED",
 ] as const;
 
 export default function AdminDashboardClient({
