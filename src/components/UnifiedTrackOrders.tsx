@@ -20,6 +20,8 @@ import {
   ChevronDown,
   ChevronUp,
   XCircle,
+  MessageCircle,
+  Mail,
 } from "lucide-react";
 
 interface TrackItem {
@@ -665,14 +667,50 @@ function OrderCardView({
             </div>
           </div>
 
-          <div className="flex justify-end">
-            <CancelOrderButton
-              orderId={order.orderId}
-              shippingStatus={order.shippingStatus}
-              trackingNumber={order.trackingNumber}
-              verifier={verifier}
-              onCancelled={onCancelled}
-            />
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-t border-border pt-5">
+            {order.shippingStatus === "DELIVERED" ? (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 w-full">
+                <p className="text-xs text-muted-foreground">
+                  Damaged bottle or defective atomizer? Report within{" "}
+                  <strong className="text-foreground">48 hours</strong> of
+                  delivery with unboxing photos or video.
+                </p>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <a
+                    href={`https://wa.me/917982846176?text=${encodeURIComponent(
+                      `Hi CONSCENT, I want to report an issue / request a replacement for Order ${order.orderId}.`,
+                    )}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 text-[10px] font-bold uppercase tracking-widest transition-colors"
+                  >
+                    <MessageCircle className="size-3.5" />
+                    WhatsApp Support
+                  </a>
+                  <a
+                    href={`mailto:support@conscentfragrances.com?subject=${encodeURIComponent(
+                      `Replacement / Issue Request: ${order.orderId}`,
+                    )}&body=${encodeURIComponent(
+                      `Hi CONSCENT Support,\n\nI would like to report an issue with my delivered order ${order.orderId}.\n\n(Please attach unboxing photos or video here)\n\nDetails:`,
+                    )}`}
+                    className="inline-flex items-center gap-1.5 border border-border hover:border-foreground px-3.5 py-2 text-[10px] font-bold uppercase tracking-widest transition-colors"
+                  >
+                    <Mail className="size-3.5" />
+                    Email Support
+                  </a>
+                </div>
+              </div>
+            ) : (
+              <div className="flex justify-end w-full">
+                <CancelOrderButton
+                  orderId={order.orderId}
+                  shippingStatus={order.shippingStatus}
+                  trackingNumber={order.trackingNumber}
+                  verifier={verifier}
+                  onCancelled={onCancelled}
+                />
+              </div>
+            )}
           </div>
         </div>
       )}
