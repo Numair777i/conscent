@@ -10,6 +10,13 @@ interface PageProps {
 
 const TRIAL_SLUG = "trial-set";
 
+const FALLBACK_OG_IMAGE = {
+  url: "/og-image.jpg",
+  width: 1200,
+  height: 630,
+  alt: "CONSCENT — indie luxury extrait de parfum",
+};
+
 // Build every product page at build time
 export async function generateStaticParams() {
   return products.map((p) => ({ slug: p.slug }));
@@ -27,10 +34,14 @@ function shorten(text: string, max = 155): string {
   return `${cut.slice(0, cut.lastIndexOf(" "))}…`;
 }
 
-// Works for both string URLs and imported images
+// Meta/Instagram ignores .webp og:images; fall back to /og-image.jpg when needed
 function getImage(image: string | StaticImageData, alt: string) {
-  if (typeof image === "string") return { url: image, alt };
-  return { url: image.src, width: image.width, height: image.height, alt };
+  const src = typeof image === "string" ? image : image.src;
+  if (!src || src.toLowerCase().endsWith(".webp")) {
+    return { ...FALLBACK_OG_IMAGE, alt };
+  }
+  if (typeof image === "string") return { url: src, alt };
+  return { url: src, width: image.width, height: image.height, alt };
 }
 
 export async function generateMetadata({

@@ -50,6 +50,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_IN",
+    url: "/",
     siteName: "CONSCENT",
     title: DEFAULT_TITLE,
     description: DEFAULT_DESCRIPTION,
