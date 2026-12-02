@@ -20,16 +20,21 @@ export interface IShippingAddress {
   pincode: string;
 }
 
+export const SHIPPING_STATUSES = [
+  "ORDER_PLACED",
+  "PACKED",
+  "IN_TRANSIT",
+  "OUT_FOR_DELIVERY",
+  "DELIVERED",
+  "CANCELLED",
+  "RTO",
+  "RETURN_REQUESTED",
+  "RETURNED",
+] as const;
+
 export type PaymentStatus = "PENDING" | "PAID" | "FAILED";
 export type PaymentMethod = "RAZORPAY_ONLINE" | "COD";
-export type ShippingStatus =
-  | "ORDER_PLACED"
-  | "PACKED"
-  | "IN_TRANSIT"
-  | "OUT_FOR_DELIVERY"
-  | "DELIVERED"
-  | "CANCELLED"
-  | "RTO";
+export type ShippingStatus = (typeof SHIPPING_STATUSES)[number];
 
 export interface IOrder extends Document {
   orderId: string;
@@ -58,7 +63,7 @@ const OrderSchema = new Schema<IOrder>(
     orderId: {
       type: String,
       required: true,
-      unique: true, // Automatically creates a unique index, no need for index: true
+      unique: true,
     },
     userId: { type: String, index: true },
     userEmail: { type: String, index: true },
@@ -102,15 +107,7 @@ const OrderSchema = new Schema<IOrder>(
     razorpayPaymentId: { type: String },
     shippingStatus: {
       type: String,
-      enum: [
-        "ORDER_PLACED",
-        "PACKED",
-        "IN_TRANSIT",
-        "OUT_FOR_DELIVERY",
-        "DELIVERED",
-        "CANCELLED",
-        "RTO",
-      ],
+      enum: [...SHIPPING_STATUSES],
       default: "ORDER_PLACED",
     },
     trackingNumber: { type: String, index: true },

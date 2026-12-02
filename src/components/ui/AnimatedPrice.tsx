@@ -34,6 +34,13 @@ export function AnimatedPrice({
   const startValue =
     fromValue !== undefined && fromValue > value ? fromValue : 0;
 
+  // Reserve the widest possible string width so the layout never shifts mid-roll
+  const startText = formatPrice(startValue, prefix);
+  const endText = formatPrice(value, prefix);
+  const widestMask = (
+    startText.length >= endText.length ? startText : endText
+  ).replace(/\d/g, "8");
+
   // Where the current run goes from and to, and the price last shown
   const runRef = useRef({
     from: startValue,
@@ -43,8 +50,8 @@ export function AnimatedPrice({
 
   // Checks when the element enters the user's viewport
   const isInView = useInView(ref, {
-    once: true, // Only animate once per page visit
-    margin: "-20px", // Triggers just as it enters comfortable view
+    once: true,
+    margin: "-20px",
   });
 
   const motionVal = useMotionValue(startValue);
@@ -56,8 +63,6 @@ export function AnimatedPrice({
     mass: 3.7,
   });
 
-  // Before it is visible, sit on the starting price.
-  // Once it has scrolled into view, launch the spring toward the final price.
   useEffect(() => {
     if (!isInView) {
       runRef.current = { from: startValue, to: startValue, shown: startValue };
@@ -86,9 +91,6 @@ export function AnimatedPrice({
     const unsubscribe = springVal.on("change", (latest) => {
       if (!ref.current) return;
 
-      // The spring swings a little past its target and back. Keep the shown
-      // price between start and final, and never let it move back away from
-      // the final price (so a countdown never dips below the discounted price).
       const run = runRef.current;
       const low = Math.min(run.from, run.to);
       const high = Math.max(run.from, run.to);
@@ -106,8 +108,17 @@ export function AnimatedPrice({
   }, [springVal, prefix]);
 
   return (
-    <span ref={ref} className={className}>
-      {formatPrice(startValue, prefix)}
+    <span className={`inline-grid tabular-nums whitespace-nowrap ${className}`}>
+      {/* Invisible sizer locks width & height across every animation frame */}
+      <span
+        aria-hidden="true"
+        className="invisible pointer-events-none select-none col-start-1 row-start-1"
+      >
+        {widestMask}
+      </span>
+      <span ref={ref} className="col-start-1 row-start-1">
+        {startText}
+      </span>
     </span>
   );
 }

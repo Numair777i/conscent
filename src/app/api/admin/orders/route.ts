@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { connectDB } from "@/lib/db";
-import { Order } from "@/models/Order";
+import { Order, SHIPPING_STATUSES, type ShippingStatus } from "@/models/Order";
 import { Resend } from "resend";
 import { isAdminEmail } from "@/lib/admin";
 import { escapeHtml } from "@/lib/utils";
@@ -10,8 +10,67 @@ export const dynamic = "force-dynamic";
 
 const resend = new Resend(process.env.RESEND_API_KEY || "");
 
+const STATUS_EMAIL_META: Record<
+  ShippingStatus,
+  { title: string; description: string; color: string }
+> = {
+  ORDER_PLACED: {
+    title: "Order Confirmed",
+    description:
+      "We have received your order and our studio is preparing your formulation for packing.",
+    color: "#22c55e",
+  },
+  PACKED: {
+    title: "Order Packed & Ready",
+    description:
+      "Your fragrance bottle has been inspected, packed, and sealed. Pickup is scheduled shortly.",
+    color: "#22c55e",
+  },
+  IN_TRANSIT: {
+    title: "Shipment Dispatched",
+    description:
+      "Your bespoke parfum blend has been packed and handed over to our courier partner. It is now in transit from our New Delhi facility.",
+    color: "#22c55e",
+  },
+  OUT_FOR_DELIVERY: {
+    title: "Out for Delivery Today",
+    description:
+      "Your CONSCENT parcel is out for delivery with the local courier executive today. Please keep your phone reachable.",
+    color: "#22c55e",
+  },
+  DELIVERED: {
+    title: "Package Delivered",
+    description:
+      "Your CONSCENT package has been delivered. We hope you love the fragrance!",
+    color: "#22c55e",
+  },
+  CANCELLED: {
+    title: "Order Cancelled",
+    description:
+      "Your order has been cancelled. If a payment was captured, your refund will be credited to your original payment method within 5–7 business days.",
+    color: "#ef4444",
+  },
+  RTO: {
+    title: "Shipment Returning to Origin (RTO)",
+    description:
+      "Our courier partner could not complete delivery and the parcel is being returned to our New Delhi studio. Reply to this email or WhatsApp us to reschedule dispatch or arrange a refund.",
+    color: "#f59e0b",
+  },
+  RETURN_REQUESTED: {
+    title: "Return / Replacement Request Confirmed",
+    description:
+      "Your return or replacement request is now active. Our team will coordinate reverse pickup via our courier partner and share the pickup details shortly.",
+    color: "#f59e0b",
+  },
+  RETURNED: {
+    title: "Returned Parcel Received",
+    description:
+      "We have received your returned parcel at our studio. Any approved replacement dispatch or refund (5–7 business days) is now being processed.",
+    color: "#3b82f6",
+  },
+};
+
 // Only the logged-in admin (matched by session email) may use this API.
-// The old shared-secret fallback was removed: it let anyone in with a guessable URL.
 async function isAuthorizedAdmin(): Promise<boolean> {
   try {
     const session = await auth();
@@ -46,16 +105,6 @@ export async function GET() {
   }
 }
 
-const VALID_STATUSES = [
-  "ORDER_PLACED",
-  "PACKED",
-  "IN_TRANSIT",
-  "OUT_FOR_DELIVERY",
-  "DELIVERED",
-  "CANCELLED",
-  "RTO",
-];
-
 export async function PATCH(req: NextRequest) {
   try {
     const isAuthed = await isAuthorizedAdmin();
@@ -78,13 +127,13 @@ export async function PATCH(req: NextRequest) {
     }
 
     if (shippingStatus !== undefined && shippingStatus !== null) {
-      if (!VALID_STATUSES.includes(shippingStatus)) {
+      if (!SHIPPING_STATUSES.includes(shippingStatus as ShippingStatus)) {
         return NextResponse.json(
           { error: "Invalid shippingStatus" },
           { status: 400 },
         );
       }
-      order.shippingStatus = shippingStatus;
+      order.shippingStatus = shippingStatus as ShippingStatus;
     }
 
     // Only update trackingNumber if an actual non-empty string is provided
@@ -125,36 +174,22 @@ export async function PATCH(req: NextRequest) {
     const appUrl =
       process.env.NEXT_PUBLIC_APP_URL || "https://conscentfragrances.com";
 
+    // Always read the saved status so AWB-only updates never send "undefined"
+    const activeStatus = updatedOrder.shippingStatus;
+    const statusLabel = activeStatus.replace(/_/g, " ");
+    const emailMeta = STATUS_EMAIL_META[activeStatus];
+
     // Send Status Update Email via Resend
     if (process.env.RESEND_API_KEY && recipientEmail) {
-      const statusTitle =
-        shippingStatus === "IN_TRANSIT"
-          ? "Shipment Dispatched"
-          : shippingStatus === "OUT_FOR_DELIVERY"
-            ? "Out for Delivery Today"
-            : shippingStatus === "DELIVERED"
-              ? "Package Delivered"
-              : shippingStatus === "PACKED"
-                ? "Order Packed & Ready"
-                : `Order Status: ${escapeHtml(shippingStatus)}`;
-
-      const statusDescription =
-        shippingStatus === "IN_TRANSIT"
-          ? "Your bespoke parfum blend has been packed and handed over to our courier partner. It is now in transit from our New Delhi facility."
-          : shippingStatus === "DELIVERED"
-            ? "Your CONSCENT package has been delivered. We hope you love the fragrance!"
-            : shippingStatus === "PACKED"
-              ? "Your fragrance bottle has been inspected, packed, and sealed. Pickup is scheduled shortly."
-              : `Your order status has been updated to: <strong>${escapeHtml(shippingStatus)}</strong>.`;
-
       try {
         await resend.emails.send({
           from:
             process.env.EMAIL_FROM ||
             "CONSCENT <orders@conscentfragrances.com>",
+          replyTo: "support@conscentfragrances.com",
           to: [recipientEmail],
           bcc: ["conscent7@gmail.com"],
-          subject: `${statusTitle} — #${updatedOrder.orderId} | CONSCENT Fragrances`,
+          subject: `${emailMeta.title} — #${updatedOrder.orderId} | CONSCENT Fragrances`,
           html: `
             <div style="background-color: #000000; color: #ffffff; padding: 40px 20px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
               <div style="max-width: 560px; margin: 0 auto; background-color: #0a0a0a; border: 1px solid #222222; padding: 32px; border-radius: 8px;">
@@ -171,11 +206,11 @@ export async function PATCH(req: NextRequest) {
                 <div style="background-color: #141414; border: 1px solid #262626; padding: 16px; border-radius: 6px; margin-bottom: 24px;">
                   <p style="margin: 0; font-size: 14px; color: #ddd;"><strong>Order ID:</strong> ${escapeHtml(updatedOrder.orderId)}</p>
                   <p style="margin: 6px 0 0; font-size: 14px; color: #ddd;"><strong>Tracking Number (AWB):</strong> <span style="color: #e11d48; font-family: monospace; font-size: 14px; font-weight: bold;">${escapeHtml(activeTrackingNo)}</span></p>
-                  <p style="margin: 6px 0 0; font-size: 14px; color: #aaa;"><strong>Current Status:</strong> <span style="color: #22c55e; font-weight: bold;">${escapeHtml(shippingStatus)}</span></p>
+                  <p style="margin: 6px 0 0; font-size: 14px; color: #aaa;"><strong>Current Status:</strong> <span style="color: ${emailMeta.color}; font-weight: bold;">${escapeHtml(statusLabel)}</span></p>
                 </div>
 
                 <p style="color: #cccccc; font-size: 14px; line-height: 1.6; margin: 0 0 24px 0;">
-                  Hey <strong>${escapeHtml(customerName)}</strong>, ${statusDescription}
+                  Hey <strong>${escapeHtml(customerName)}</strong>, ${emailMeta.description}
                 </p>
 
                 <div style="text-align: center; margin: 32px 0;">

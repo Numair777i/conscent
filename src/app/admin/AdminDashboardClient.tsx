@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { formatINR } from "@/lib/utils";
 import { toast } from "sonner";
+import type { ShippingStatus } from "@/models/Order";
 import {
   Truck,
   ExternalLink,
@@ -43,23 +44,38 @@ interface AdminOrder {
   shipping: number;
   total: number;
   paymentStatus: "PENDING" | "PAID" | "FAILED";
-  shippingStatus:
-    | "ORDER_PLACED"
-    | "PACKED"
-    | "IN_TRANSIT"
-    | "DELIVERED"
-    | "CANCELLED";
+  shippingStatus: ShippingStatus;
   trackingNumber?: string;
   createdAt: string;
 }
 
-const SHIPPING_STAGES = [
+const FULFILLMENT_STAGES: readonly ShippingStatus[] = [
   "ORDER_PLACED",
   "PACKED",
   "IN_TRANSIT",
+  "OUT_FOR_DELIVERY",
   "DELIVERED",
+];
+
+const EXCEPTION_STAGES: readonly ShippingStatus[] = [
   "CANCELLED",
-] as const;
+  "RTO",
+  "RETURN_REQUESTED",
+  "RETURNED",
+];
+
+function getActiveStageStyles(status: ShippingStatus): string {
+  if (status === "CANCELLED") {
+    return "bg-destructive text-white border-destructive";
+  }
+  if (status === "RTO" || status === "RETURN_REQUESTED") {
+    return "bg-amber-600 text-white border-amber-600";
+  }
+  if (status === "RETURNED") {
+    return "bg-blue-600 text-white border-blue-600";
+  }
+  return "bg-brand text-brand-foreground border-brand";
+}
 
 export default function AdminDashboardClient({
   adminEmail,
@@ -75,7 +91,7 @@ export default function AdminDashboardClient({
 
   // Tracks staged unconfirmed status changes: { [orderId]: selectedStatus }
   const [stagedStatus, setStagedStatus] = useState<
-    Record<string, AdminOrder["shippingStatus"]>
+    Record<string, ShippingStatus>
   >({});
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
 
@@ -138,11 +154,10 @@ export default function AdminDashboardClient({
 
   const handleStageStatus = (
     orderId: string,
-    targetStatus: AdminOrder["shippingStatus"],
-    currentStatus: AdminOrder["shippingStatus"],
+    targetStatus: ShippingStatus,
+    currentStatus: ShippingStatus,
   ) => {
     if (targetStatus === currentStatus) {
-      // Deselect if user clicked current status
       setStagedStatus((prev) => {
         const next = { ...prev };
         delete next[orderId];
@@ -167,7 +182,7 @@ export default function AdminDashboardClient({
 
   const commitStatusUpdate = async (
     orderId: string,
-    status: AdminOrder["shippingStatus"],
+    status: ShippingStatus,
     customAwb?: string,
   ) => {
     setUpdatingOrderId(orderId);
@@ -202,7 +217,6 @@ export default function AdminDashboardClient({
         ),
       );
 
-      // Clear staged status
       cancelStagedStatus(orderId);
       toast.success(
         `Order #${orderId} updated to ${status.replace(/_/g, " ")}`,
@@ -217,7 +231,7 @@ export default function AdminDashboardClient({
 
   const saveAwbOnly = async (
     orderId: string,
-    currentStatus: AdminOrder["shippingStatus"],
+    currentStatus: ShippingStatus,
   ) => {
     const rawAwb = (awbInputs[orderId] || "").trim();
     if (!rawAwb) {
@@ -235,9 +249,43 @@ export default function AdminDashboardClient({
       o.customer?.fullName?.toLowerCase().includes(q) ||
       o.customer?.phone?.includes(q) ||
       o.trackingNumber?.toLowerCase().includes(q) ||
-      o.couponCode?.toLowerCase().includes(q)
+      o.couponCode?.toLowerCase().includes(q) ||
+      o.shippingStatus.replace(/_/g, " ").toLowerCase().includes(q)
     );
   });
+
+  const renderStageButton = (
+    order: AdminOrder,
+    status: ShippingStatus,
+    isUpdating: boolean,
+  ) => {
+    const isCurrent = order.shippingStatus === status;
+    const isStaged = stagedStatus[order.orderId] === status;
+
+    let buttonStyles =
+      "border-border hover:border-foreground bg-background text-muted-foreground";
+
+    if (isCurrent) {
+      buttonStyles = getActiveStageStyles(status);
+    } else if (isStaged) {
+      buttonStyles =
+        "bg-amber-500/20 text-amber-400 border-amber-500/40 ring-1 ring-amber-500/50";
+    }
+
+    return (
+      <button
+        key={status}
+        type="button"
+        disabled={isUpdating}
+        onClick={() =>
+          handleStageStatus(order.orderId, status, order.shippingStatus)
+        }
+        className={`px-3 py-2 text-[10px] font-bold tracking-widest uppercase border transition-all cursor-pointer disabled:opacity-50 ${buttonStyles}`}
+      >
+        {status.replace(/_/g, " ")}
+      </button>
+    );
+  };
 
   return (
     <div className="mx-auto max-w-[1400px] px-4 py-12 sm:px-6">
@@ -307,7 +355,7 @@ export default function AdminDashboardClient({
             <Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <input
               type="text"
-              placeholder="Filter by Order ID (CON-...), Customer Name, Phone, AWB, or Coupon..."
+              placeholder="Filter by Order ID, Customer, Phone, AWB, Coupon, or Status (e.g. Return, RTO)..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-10 pr-4 py-3 border border-border bg-card text-sm outline-none focus:border-brand"
@@ -393,7 +441,7 @@ export default function AdminDashboardClient({
                     </div>
 
                     {/* AWB Tracking & Status Flow */}
-                    <div className="flex flex-col justify-between gap-4 xl:w-[480px]">
+                    <div className="flex flex-col justify-between gap-4 xl:w-[520px]">
                       <div className="border border-border p-3.5 bg-background">
                         <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground block mb-2">
                           Carrier Waybill (AWB / Tracking Number)
@@ -444,40 +492,27 @@ export default function AdminDashboardClient({
                       </div>
 
                       {/* Status Selection & Confirmation Bar */}
-                      <div className="space-y-2">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {SHIPPING_STAGES.map((status) => {
-                            const isCurrent = o.shippingStatus === status;
-                            const isStaged = staged === status;
+                      <div className="space-y-2.5">
+                        <div>
+                          <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground block mb-1.5">
+                            Fulfillment Flow
+                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {FULFILLMENT_STAGES.map((status) =>
+                              renderStageButton(o, status, isUpdating),
+                            )}
+                          </div>
+                        </div>
 
-                            let buttonStyles =
-                              "border-border hover:border-foreground bg-background text-muted-foreground";
-
-                            if (isCurrent) {
-                              buttonStyles =
-                                "bg-brand text-brand-foreground border-brand";
-                            } else if (isStaged) {
-                              buttonStyles =
-                                "bg-amber-500/20 text-amber-400 border-amber-500/40 ring-1 ring-amber-500/50";
-                            }
-
-                            return (
-                              <button
-                                key={status}
-                                disabled={isUpdating}
-                                onClick={() =>
-                                  handleStageStatus(
-                                    o.orderId,
-                                    status,
-                                    o.shippingStatus,
-                                  )
-                                }
-                                className={`px-3 py-2 text-[10px] font-bold tracking-widest uppercase border transition-all cursor-pointer ${buttonStyles}`}
-                              >
-                                {status.replace(/_/g, " ")}
-                              </button>
-                            );
-                          })}
+                        <div>
+                          <span className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground block mb-1.5">
+                            Cancellation & Returns
+                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {EXCEPTION_STAGES.map((status) =>
+                              renderStageButton(o, status, isUpdating),
+                            )}
+                          </div>
                         </div>
 
                         {/* Appears ONLY when an unconfirmed status is selected */}

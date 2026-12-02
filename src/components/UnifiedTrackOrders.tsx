@@ -11,6 +11,8 @@ import {
   Clock,
   Package,
   Truck,
+  Navigation,
+  RotateCcw,
   ExternalLink,
   Search,
   Loader2,
@@ -31,17 +33,21 @@ interface TrackItem {
   price: number;
 }
 
+type ShippingStatus =
+  | "ORDER_PLACED"
+  | "PACKED"
+  | "IN_TRANSIT"
+  | "OUT_FOR_DELIVERY"
+  | "DELIVERED"
+  | "CANCELLED"
+  | "RTO"
+  | "RETURN_REQUESTED"
+  | "RETURNED";
+
 interface TrackOrder {
   orderId: string;
   paymentStatus: string;
-  shippingStatus:
-    | "ORDER_PLACED"
-    | "PACKED"
-    | "IN_TRANSIT"
-    | "OUT_FOR_DELIVERY"
-    | "DELIVERED"
-    | "CANCELLED"
-    | "RTO";
+  shippingStatus: ShippingStatus;
   trackingNumber?: string;
   total: number;
   createdAt: string;
@@ -52,8 +58,64 @@ const steps = [
   { label: "Order Placed", status: "ORDER_PLACED", icon: Clock },
   { label: "Packed", status: "PACKED", icon: Package },
   { label: "In Transit", status: "IN_TRANSIT", icon: Truck },
+  { label: "Out for Delivery", status: "OUT_FOR_DELIVERY", icon: Navigation },
   { label: "Delivered", status: "DELIVERED", icon: CheckCircle2 },
 ] as const;
+
+const SPECIAL_STATUS_META: Partial<
+  Record<
+    ShippingStatus,
+    {
+      badge: string;
+      badgeClass: string;
+      bannerClass: string;
+      iconClass: string;
+      title: string;
+      getMessage: (paymentStatus: string) => string;
+    }
+  >
+> = {
+  CANCELLED: {
+    badge: "CANCELLED",
+    badgeClass: "bg-destructive/10 text-destructive border-destructive/20",
+    bannerClass: "border-destructive/30 bg-destructive/5",
+    iconClass: "text-destructive",
+    title: "Order Cancelled",
+    getMessage: (paymentStatus) =>
+      paymentStatus === "PAID"
+        ? "This order has been cancelled. Your refund will be credited back to your original payment method within 5–7 business days."
+        : "This order has been cancelled.",
+  },
+  RTO: {
+    badge: "RTO",
+    badgeClass: "bg-amber-500/10 text-amber-500 border-amber-500/20",
+    bannerClass: "border-amber-500/30 bg-amber-500/5",
+    iconClass: "text-amber-500",
+    title: "Return to Origin (RTO)",
+    getMessage: () =>
+      "This parcel could not be delivered and is being returned to our studio. Please contact support if you would like to reschedule dispatch or arrange a refund.",
+  },
+  RETURN_REQUESTED: {
+    badge: "RETURN REQUESTED",
+    badgeClass: "bg-amber-500/10 text-amber-500 border-amber-500/20",
+    bannerClass: "border-amber-500/30 bg-amber-500/5",
+    iconClass: "text-amber-500",
+    title: "Return / Replacement Requested",
+    getMessage: () =>
+      "Your return or replacement request is active. Our team will coordinate reverse pickup via our courier partner and keep you updated.",
+  },
+  RETURNED: {
+    badge: "RETURNED",
+    badgeClass: "bg-blue-500/10 text-blue-500 border-blue-500/20",
+    bannerClass: "border-blue-500/30 bg-blue-500/5",
+    iconClass: "text-blue-500",
+    title: "Order Returned",
+    getMessage: (paymentStatus) =>
+      paymentStatus === "PAID"
+        ? "We have received your returned parcel. Any approved replacement dispatch or refund (5–7 business days) is being processed."
+        : "We have received your returned parcel.",
+  },
+};
 
 function TrackContent({ pageTitle }: { pageTitle: string }) {
   const searchParams = useSearchParams();
@@ -493,11 +555,17 @@ function OrderCardView({
   verifier?: string;
   onCancelled?: () => void;
 }) {
-  const isCancelled = order.shippingStatus === "CANCELLED";
+  const specialMeta = SPECIAL_STATUS_META[order.shippingStatus];
   const matchedStepIndex = steps.findIndex(
     (s) => s.status === order.shippingStatus,
   );
   const currentStepIndex = matchedStepIndex >= 0 ? matchedStepIndex : 0;
+
+  const canCancel =
+    (order.shippingStatus === "ORDER_PLACED" ||
+      order.shippingStatus === "PACKED") &&
+    !order.trackingNumber?.trim();
+  const isDelivered = order.shippingStatus === "DELIVERED";
 
   return (
     <div className="border border-border bg-card transition-colors hover:border-border/80">
@@ -521,9 +589,11 @@ function OrderCardView({
             >
               {order.paymentStatus}
             </span>
-            {isCancelled && (
-              <span className="text-[10px] font-bold px-2 py-0.5 uppercase tracking-wider border bg-destructive/10 text-destructive border-destructive/20">
-                CANCELLED
+            {specialMeta && (
+              <span
+                className={`text-[10px] font-bold px-2 py-0.5 uppercase tracking-wider border ${specialMeta.badgeClass}`}
+              >
+                {specialMeta.badge}
               </span>
             )}
             <span className="text-xs font-mono text-muted-foreground">
@@ -565,19 +635,54 @@ function OrderCardView({
 
       {isExpanded && (
         <div className="border-t border-border p-6 sm:p-8 bg-muted/5 space-y-8 animate-in fade-in duration-200">
-          {isCancelled ? (
-            <div className="flex items-start gap-3 p-4 border border-destructive/30 bg-destructive/5 text-xs">
-              <XCircle className="size-5 text-destructive shrink-0 mt-0.5" />
-              <div>
-                <p className="font-bold uppercase tracking-wider text-destructive">
-                  Order Cancelled
-                </p>
-                <p className="text-muted-foreground mt-1 leading-relaxed">
-                  {order.paymentStatus === "PAID"
-                    ? "This order has been cancelled. Your refund will be credited back to your original payment method within 5–7 business days."
-                    : "This order has been cancelled."}
-                </p>
+          {specialMeta ? (
+            <div className="space-y-4">
+              <div
+                className={`flex items-start gap-3 p-4 border text-xs ${specialMeta.bannerClass}`}
+              >
+                {order.shippingStatus === "CANCELLED" ? (
+                  <XCircle
+                    className={`size-5 shrink-0 mt-0.5 ${specialMeta.iconClass}`}
+                  />
+                ) : (
+                  <RotateCcw
+                    className={`size-5 shrink-0 mt-0.5 ${specialMeta.iconClass}`}
+                  />
+                )}
+                <div>
+                  <p
+                    className={`font-bold uppercase tracking-wider ${specialMeta.iconClass}`}
+                  >
+                    {specialMeta.title}
+                  </p>
+                  <p className="text-muted-foreground mt-1 leading-relaxed">
+                    {specialMeta.getMessage(order.paymentStatus)}
+                  </p>
+                </div>
               </div>
+
+              {order.trackingNumber && (
+                <div className="flex flex-wrap items-center justify-between gap-3 p-4 border border-border bg-background">
+                  <div className="flex items-center gap-2">
+                    <Truck className="size-4 text-brand" />
+                    <span className="text-xs text-muted-foreground uppercase tracking-widest font-bold">
+                      Air Waybill (AWB):
+                    </span>
+                    <span className="text-xs font-mono font-bold">
+                      {order.trackingNumber}
+                    </span>
+                  </div>
+                  <a
+                    href={`https://www.delhivery.com/track/package/${order.trackingNumber}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-brand hover:underline inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest"
+                  >
+                    <span>Live Delhivery Status</span>
+                    <ExternalLink className="size-3.5" />
+                  </a>
+                </div>
+              )}
             </div>
           ) : (
             <>
@@ -605,7 +710,7 @@ function OrderCardView({
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
                 {steps.map((step, idx) => {
                   const Icon = step.icon;
                   const isDone = idx <= currentStepIndex;
@@ -667,51 +772,53 @@ function OrderCardView({
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-t border-border pt-5">
-            {order.shippingStatus === "DELIVERED" ? (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 w-full">
-                <p className="text-xs text-muted-foreground">
-                  Damaged bottle or defective atomizer? Report within{" "}
-                  <strong className="text-foreground">48 hours</strong> of
-                  delivery with unboxing photos or video.
-                </p>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <a
-                    href={`https://wa.me/917982846176?text=${encodeURIComponent(
-                      `Hi CONSCENT, I want to report an issue / request a replacement for Order ${order.orderId}.`,
-                    )}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 text-[10px] font-bold uppercase tracking-widest transition-colors"
-                  >
-                    <MessageCircle className="size-3.5" />
-                    WhatsApp Support
-                  </a>
-                  <a
-                    href={`mailto:support@conscentfragrances.com?subject=${encodeURIComponent(
-                      `Replacement / Issue Request: ${order.orderId}`,
-                    )}&body=${encodeURIComponent(
-                      `Hi CONSCENT Support,\n\nI would like to report an issue with my delivered order ${order.orderId}.\n\n(Please attach unboxing photos or video here)\n\nDetails:`,
-                    )}`}
-                    className="inline-flex items-center gap-1.5 border border-border hover:border-foreground px-3.5 py-2 text-[10px] font-bold uppercase tracking-widest transition-colors"
-                  >
-                    <Mail className="size-3.5" />
-                    Email Support
-                  </a>
+          {(isDelivered || canCancel) && (
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-t border-border pt-5">
+              {isDelivered ? (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 w-full">
+                  <p className="text-xs text-muted-foreground">
+                    Damaged bottle or defective atomizer? Report within{" "}
+                    <strong className="text-foreground">48 hours</strong> of
+                    delivery with unboxing photos or video.
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <a
+                      href={`https://wa.me/917982846176?text=${encodeURIComponent(
+                        `Hi CONSCENT, I want to report an issue / request a replacement for Order ${order.orderId}.`,
+                      )}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 text-[10px] font-bold uppercase tracking-widest transition-colors"
+                    >
+                      <MessageCircle className="size-3.5" />
+                      WhatsApp Support
+                    </a>
+                    <a
+                      href={`mailto:support@conscentfragrances.com?subject=${encodeURIComponent(
+                        `Replacement / Issue Request: ${order.orderId}`,
+                      )}&body=${encodeURIComponent(
+                        `Hi CONSCENT Support,\n\nI would like to report an issue with my delivered order ${order.orderId}.\n\n(Please attach unboxing photos or video here)\n\nDetails:`,
+                      )}`}
+                      className="inline-flex items-center gap-1.5 border border-border hover:border-foreground px-3.5 py-2 text-[10px] font-bold uppercase tracking-widest transition-colors"
+                    >
+                      <Mail className="size-3.5" />
+                      Email Support
+                    </a>
+                  </div>
                 </div>
-              </div>
-            ) : (
-              <div className="flex justify-end w-full">
-                <CancelOrderButton
-                  orderId={order.orderId}
-                  shippingStatus={order.shippingStatus}
-                  trackingNumber={order.trackingNumber}
-                  verifier={verifier}
-                  onCancelled={onCancelled}
-                />
-              </div>
-            )}
-          </div>
+              ) : (
+                <div className="flex justify-end w-full">
+                  <CancelOrderButton
+                    orderId={order.orderId}
+                    shippingStatus={order.shippingStatus}
+                    trackingNumber={order.trackingNumber}
+                    verifier={verifier}
+                    onCancelled={onCancelled}
+                  />
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>
