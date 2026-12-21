@@ -26,6 +26,7 @@ import { formatINR } from "@/lib/utils";
 import { useCart } from "@/lib/store/cart";
 import type { Product } from "@/types";
 import { ProductBadge } from "@/components/ProductBadge";
+import { PillButton } from "@/components/ui/PillButton";
 
 type ProductVariant = Product["variants"][number];
 
@@ -37,10 +38,13 @@ interface ProductDetailClientProps {
 }
 
 export function ProductDetailClient({ product }: ProductDetailClientProps) {
-  // First size (8 ML) is selected by default
-  const [selectedVariant, setSelectedVariant] = useState<ProductVariant>(
-    product.variants[0],
-  );
+  // Default to 50 ML to match ProductCard; fall back to first variant (e.g. Trial Set)
+  const defaultVariant =
+    product.variants.find((v) => /\b50\s*ml\b/i.test(v.size)) ??
+    product.variants[0];
+
+  const [selectedVariant, setSelectedVariant] =
+    useState<ProductVariant>(defaultVariant);
 
   // Gallery follows the selected size: that size's photos first,
   // then the product's photos, then the single cover image
@@ -109,8 +113,8 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
       <div className="grid gap-12 lg:grid-cols-2 lg:gap-16">
         {/* Gallery Section */}
         <div className="flex flex-col gap-4">
-          {/* Main stage: the aspect box is fixed, so nothing shifts while dragging */}
-          <div className="border border-border bg-card relative aspect-4/5 w-full overflow-hidden">
+          {/* Main stage: rounded card container */}
+          <div className="border border-border bg-card relative aspect-4/5 w-full overflow-hidden rounded-[24px]">
             {hasMultiple ? (
               <Carousel
                 key={selectedVariant.id} // fresh slider (back at photo 1) for each size
@@ -197,7 +201,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
                     type="button"
                     onClick={() => galleryApi?.scrollTo(idx)}
                     aria-label={`View photo ${idx + 1}`}
-                    className={`relative aspect-square w-20 shrink-0 cursor-pointer overflow-hidden border bg-card transition-all ${
+                    className={`relative aspect-square w-20 shrink-0 cursor-pointer overflow-hidden rounded-[14px] border bg-card transition-all ${
                       isSelected
                         ? "border-brand ring-1 ring-brand"
                         : "border-border opacity-60 hover:border-foreground/50 hover:opacity-100"
@@ -241,7 +245,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
           </p>
 
           {/* Value Propositions Grid */}
-          <div className="border-border bg-muted/40 mt-8 grid grid-cols-3 divide-x divide-border border p-4 text-center">
+          <div className="border-border bg-muted/40 mt-8 grid grid-cols-3 divide-x divide-border rounded-[20px] border p-4 text-center">
             <div className="flex flex-col items-center">
               <Zap className="size-4 text-brand mb-1" />
               <p className="text-muted-foreground text-[10px] font-bold tracking-widest uppercase">
@@ -282,25 +286,28 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
               </span>
             </div>
             <div className="mt-3 flex flex-wrap gap-3">
-              {product.variants.map((v) => (
-                <button
-                  key={v.id}
-                  type="button"
-                  onClick={() => setSelectedVariant(v)}
-                  className={`border px-5 py-3 text-xs font-bold tracking-[0.2em] uppercase transition-all cursor-pointer ${
-                    selectedVariant.id === v.id
-                      ? "border-brand bg-brand text-brand-foreground shadow-xs"
-                      : "border-border bg-card hover:border-foreground/60 text-foreground"
-                  }`}
-                >
-                  {v.size} — {formatINR(v.price)}
-                </button>
-              ))}
+              {product.variants.map((v) => {
+                const isSelected = selectedVariant.id === v.id;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => setSelectedVariant(v)}
+                    className={`rounded-full border px-5 py-2.5 text-xs font-bold tracking-[0.18em] uppercase transition-all duration-200 cursor-pointer active:scale-[0.96] ${
+                      isSelected
+                        ? "border-white/15 bg-brand text-brand-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_6px_18px_-6px_rgba(181,18,27,0.45)]"
+                        : "border-border bg-card hover:border-foreground/50 text-foreground"
+                    }`}
+                  >
+                    {v.size} — {formatINR(v.price)}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           {/* Price & Quantity Controls */}
-          <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6">
+          <div className="mt-8 flex flex-col gap-4 border-t border-border pt-6">
             <div>
               <PriceBlock
                 price={selectedVariant.price * quantity}
@@ -318,39 +325,46 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
               </p>
             </div>
 
-            {/* Qty Selector */}
-            <div className="border border-border flex items-center bg-card">
-              <button
-                type="button"
-                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                aria-label="Decrease quantity"
-                className="p-3 hover:bg-muted cursor-pointer transition-colors"
-              >
-                <Minus className="size-3.5" />
-              </button>
-              <span className="w-10 text-center text-sm font-bold font-mono">
-                {quantity}
+            {/* Qty Selector Pill (own row so mobile price changes never shift it) */}
+            <div className="flex items-center gap-3">
+              <span className="text-[11px] font-bold tracking-[0.2em] uppercase text-muted-foreground">
+                Qty
               </span>
-              <button
-                type="button"
-                onClick={() => setQuantity((q) => q + 1)}
-                aria-label="Increase quantity"
-                className="p-3 hover:bg-muted cursor-pointer transition-colors"
-              >
-                <Plus className="size-3.5" />
-              </button>
+              <div className="border border-border flex w-fit items-center rounded-full bg-card p-1 shadow-xs">
+                <button
+                  type="button"
+                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  aria-label="Decrease quantity"
+                  className="flex size-8 items-center justify-center rounded-full hover:bg-muted cursor-pointer transition-colors active:scale-90"
+                >
+                  <Minus className="size-3.5" />
+                </button>
+                <span className="w-9 text-center text-sm font-bold font-mono tabular-nums">
+                  {quantity}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setQuantity((q) => q + 1)}
+                  aria-label="Increase quantity"
+                  className="flex size-8 items-center justify-center rounded-full hover:bg-muted cursor-pointer transition-colors active:scale-90"
+                >
+                  <Plus className="size-3.5" />
+                </button>
+              </div>
             </div>
           </div>
 
-          {/* Add to Bag CTA */}
-          <button
-            type="button"
+          {/* Add to Bag Pill CTA */}
+          <PillButton
             onClick={handleAddToCart}
-            className="bg-brand text-brand-foreground hover:bg-brand/90 mt-6 flex w-full items-center justify-center gap-3 py-4 text-xs font-bold tracking-[0.25em] uppercase transition-all hover:-translate-y-0.5 cursor-pointer shadow-md"
+            variant="brand"
+            size="lg"
+            fullWidth
+            leftIcon={<ShoppingBag className="size-4" />}
+            className="mt-6"
           >
-            <ShoppingBag className="size-4" />
-            <span>Add to Bag</span>
-          </button>
+            Add to Bag
+          </PillButton>
 
           {/* Olfactory Notes Breakdown */}
           {product.notes && product.notes.length > 0 && (
@@ -366,8 +380,8 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
                   <ul className="mt-2 text-xs sm:text-sm space-y-1 font-medium">
                     {product.notes
                       .filter((n) => n.layer === "top")
-                      .map((n) => (
-                        <li key={n.name}>{n.name}</li>
+                      .map((n, idx) => (
+                        <li key={`top-${n.name}-${idx}`}>{n.name}</li>
                       ))}
                   </ul>
                 </div>
@@ -378,8 +392,8 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
                   <ul className="mt-2 text-xs sm:text-sm space-y-1 font-medium">
                     {product.notes
                       .filter((n) => n.layer === "heart")
-                      .map((n) => (
-                        <li key={n.name}>{n.name}</li>
+                      .map((n, idx) => (
+                        <li key={`heart-${n.name}-${idx}`}>{n.name}</li>
                       ))}
                   </ul>
                 </div>
@@ -390,8 +404,8 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
                   <ul className="mt-2 text-xs sm:text-sm space-y-1 font-medium">
                     {product.notes
                       .filter((n) => n.layer === "base")
-                      .map((n) => (
-                        <li key={n.name}>{n.name}</li>
+                      .map((n, idx) => (
+                        <li key={`base-${n.name}-${idx}`}>{n.name}</li>
                       ))}
                   </ul>
                 </div>

@@ -20,6 +20,7 @@ import { calculateShipping } from "@/lib/shipping";
 import { cartSubtotal, useCart } from "@/lib/store/cart";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { detectUserAddress } from "@/lib/location";
+import { ToggleSquash } from "@/components/ui/ToggleSquash";
 
 export const INDIAN_STATES = [
   "Delhi",
@@ -851,17 +852,21 @@ export default function CheckoutPage() {
                     </div>
                   </div>
 
-                  <label className="mt-5 flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={saveToAccount}
-                      onChange={(e) => setSaveToAccount(e.target.checked)}
-                      className="size-4 accent-brand cursor-pointer"
-                    />
-                    <span className="text-xs tracking-wider text-muted-foreground uppercase">
+                  <div className="mt-5 flex items-center justify-between gap-4">
+                    <label
+                      htmlFor="save-address-switch"
+                      className="cursor-pointer select-none text-xs uppercase tracking-wider text-muted-foreground"
+                    >
                       Save this address to your account for 1-click checkout
-                    </span>
-                  </label>
+                    </label>
+                    <ToggleSquash
+                      id="save-address-switch"
+                      size="sm"
+                      variant="brand"
+                      checked={saveToAccount}
+                      onCheckedChange={setSaveToAccount}
+                    />
+                  </div>
                 </>
               )}
 

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import Autoplay from "embla-carousel-autoplay";
+import { PillButton } from "@/components/ui/PillButton";
 import { useEffect, useState, useRef } from "react";
 import {
   Carousel,
@@ -11,8 +11,6 @@ import {
   type CarouselApi,
 } from "@/components/ui/carousel";
 import { useCarouselGestures } from "@/hooks/use-carousel-gestures";
-import hero1 from "@/assets/hero-1.jpg";
-import hero2 from "@/assets/hero-2.jpg";
 import trialSet from "@/assets/Pack-of-3.webp";
 import lumora from "@/assets/lumora-4.jpg";
 import SA from "@/assets/secret-affair-box.jpg";
@@ -44,56 +42,131 @@ const slides = [
   },
 ] as const;
 
-// Time each slide stays on screen before auto-advancing (currently 2 seconds)
-const AUTOPLAY_MS = 2000;
+// Time a slide must stay completely idle before auto-advancing (4 seconds)
+const AUTOPLAY_MS = 4000;
 // Slide speed: LOWER = faster / shorter slide (Embla default is 25)
 const SLIDE_DURATION = 16;
 
 export function HeroSlider() {
-  // 1) Store the plugin in a ref so it doesn't freeze on React re-renders
-  // Use useState with an arrow function () => so it only initializes exactly once
-  const [autoplayPlugin] = useState(() =>
-    Autoplay({ delay: AUTOPLAY_MS, stopOnInteraction: false }),
-  );
-
   const [api, setApi] = useState<CarouselApi>();
   const [index, setIndex] = useState(0);
+  const resetTimerRef = useRef<() => void>(() => {});
 
   // Short swipes + two-finger trackpad swipes change slides
   useCarouselGestures(api);
 
-  // 2) Keep the pagination lines in sync with the active slide
+  // Sync active dot + run a strict idle-only autoplay timer
   useEffect(() => {
     if (!api) return;
 
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    let isPointerDown = false;
+
+    const clearTimer = () => {
+      if (timerId !== null) {
+        clearTimeout(timerId);
+        timerId = null;
+      }
+    };
+
+    const startTimer = () => {
+      clearTimer();
+      if (isPointerDown || document.hidden) return;
+      timerId = setTimeout(() => {
+        if (!isPointerDown && !document.hidden) {
+          api.scrollNext();
+        }
+      }, AUTOPLAY_MS);
+    };
+
+    resetTimerRef.current = startTimer;
+
     const sync = () => setIndex(api.selectedScrollSnap());
+
+    const onPointerDown = () => {
+      isPointerDown = true;
+      clearTimer();
+    };
+
+    const onPointerUp = () => {
+      isPointerDown = false;
+      startTimer();
+    };
+
+    const onSelect = () => {
+      sync();
+      clearTimer();
+    };
+
+    const onSettle = () => {
+      startTimer();
+    };
+
+    const onReInit = () => {
+      sync();
+      startTimer();
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        clearTimer();
+      } else {
+        startTimer();
+      }
+    };
+
+    // Reset timer on horizontal mouse-wheel / two-finger trackpad swipes too
+    const rootNode = api.rootNode();
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && Math.abs(e.deltaX) > 4) {
+        startTimer();
+      }
+    };
+
     sync();
-    api.on("select", sync);
-    api.on("reInit", sync);
+    startTimer();
+
+    api.on("select", onSelect);
+    api.on("settle", onSettle);
+    api.on("pointerDown", onPointerDown);
+    api.on("pointerUp", onPointerUp);
+    api.on("reInit", onReInit);
+    rootNode.addEventListener("wheel", onWheel, { passive: true });
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
-      api.off("select", sync);
-      api.off("reInit", sync);
+      clearTimer();
+      resetTimerRef.current = () => {};
+      api.off("select", onSelect);
+      api.off("settle", onSettle);
+      api.off("pointerDown", onPointerDown);
+      api.off("pointerUp", onPointerUp);
+      api.off("reInit", onReInit);
+      rootNode.removeEventListener("wheel", onWheel);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [api]);
 
+  const handleDotClick = (targetIndex: number) => {
+    resetTimerRef.current();
+    api?.scrollTo(targetIndex);
+  };
+
   return (
-    <section className="bg-ink group relative h-[78vh] min-h-[520px] w-full overflow-hidden">
-      {/* [&>div]:h-full makes Embla's inner viewport fill the section height */}
+    <section className="bg-ink group relative w-full overflow-hidden">
       <Carousel
         setApi={setApi}
-        plugins={[autoplayPlugin]} // <-- Just pass the state variable directly (no .current)
         opts={{
           loop: true,
           align: "start",
           duration: SLIDE_DURATION,
           skipSnaps: false,
         }}
-        className="h-full cursor-grab select-none active:cursor-grabbing [&>div]:h-full [&>div]:overscroll-x-contain"
+        className="cursor-grab select-none active:cursor-grabbing [&>div]:overscroll-x-contain"
         aria-label="Featured products"
       >
-        {/* ml-0 / pl-0 remove shadcn's default gutter so slides are full-bleed */}
-        <CarouselContent className="touch-pan-y touch-pinch-zoom ml-0 h-full">
+        {/* ml-0 / pl-0 remove shadcn's default gutter; items-stretch keeps all slides equal height */}
+        <CarouselContent className="touch-pan-y touch-pinch-zoom ml-0 items-stretch">
           {slides.map((s, i) => {
             // Only the first slide is the page's <h1>; the rest are <h2>
             const Heading = i === 0 ? "h1" : "h2";
@@ -101,7 +174,7 @@ export function HeroSlider() {
             return (
               <CarouselItem
                 key={s.href}
-                className="relative h-full pl-0"
+                className="relative flex flex-col pl-0"
                 aria-label={`Slide ${i + 1} of ${slides.length}`}
               >
                 {/* Background image + dark gradient */}
@@ -112,7 +185,7 @@ export function HeroSlider() {
                   priority={i === 0}
                   sizes="100vw"
                   draggable={false}
-                  className="object-cover"
+                  className="object-cover object-center"
                 />
                 <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/50 to-transparent" />
 
@@ -125,28 +198,36 @@ export function HeroSlider() {
                   aria-label={`Navigate to ${s.title[0]} ${s.title[1]}`}
                 />
 
-                {/* Content (pointer-events-none lets clicks reach the link above) */}
-                <div className="pointer-events-none relative z-20 mx-auto flex h-full w-full max-w-[1400px] flex-col justify-end px-4 pb-24 sm:px-6 sm:pb-28">
-                  <span className="bg-brand text-brand-foreground mb-4 w-fit px-3 py-1 text-[11px] font-bold tracking-[0.3em] uppercase">
+                {/* Content: min-h grows with content so text can never clip at the top;
+                    md+ is taller to absorb the space from the removed value badges bar */}
+                <div className="pointer-events-none relative z-20 mx-auto flex min-h-[clamp(440px,74svh,760px)] w-full max-w-[1400px] flex-auto flex-col justify-end px-4 pt-10 pb-16 sm:px-6 sm:pt-14 sm:pb-20 md:min-h-[clamp(500px,81svh,820px)]">
+                  <span className="bg-brand text-brand-foreground mb-3 w-fit px-3 py-1 text-[11px] font-bold tracking-[0.3em] uppercase sm:mb-4">
                     {s.eyebrow}
                   </span>
-                  <Heading className="text-background font-heading text-[18vw] leading-[0.82] tracking-tight sm:text-[10rem] lg:text-[12rem]">
+                  <Heading
+                    className="text-background font-heading leading-[0.88] tracking-tight"
+                    style={{
+                      fontSize: "clamp(3.25rem, min(16vw, 16svh), 9.5rem)",
+                    }}
+                  >
                     {s.title[0]}
                     <br />
                     <span className="text-brand">{s.title[1]}</span>
                   </Heading>
-                  <p className="text-background/80 mt-5 max-w-md text-sm tracking-wide sm:text-base">
+                  <p className="text-background/80 mt-3 max-w-md text-sm tracking-wide sm:mt-4 sm:text-base">
                     {s.copy}
                   </p>
 
-                  <div className="pointer-events-auto mt-8 flex flex-wrap items-center gap-6">
-                    <Link
+                  <div className="pointer-events-auto mt-5 flex flex-wrap items-center gap-6 sm:mt-6">
+                    <PillButton
                       href={s.href}
                       draggable={false}
-                      className="bg-brand text-brand-foreground hover:bg-brand/90 group-hover:bg-brand/90 px-8 py-4 text-xs font-bold tracking-[0.25em] uppercase shadow-md transition-all group-hover:-translate-y-0.5"
+                      variant="brand"
+                      size="lg"
+                      className="group-hover:-translate-y-0.5 group-hover:bg-brand/90"
                     >
                       {s.cta}
-                    </Link>
+                    </PillButton>
                   </div>
                 </div>
               </CarouselItem>
@@ -157,7 +238,7 @@ export function HeroSlider() {
 
       {/* Pagination lines: fixed above the slides, always in the same spot.
           The wrapper ignores pointer events so swipes can start anywhere. */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-4 z-30 sm:bottom-6">
+      <div className="pointer-events-none absolute inset-x-0 bottom-4 z-30 sm:bottom-5">
         <div className="mx-auto w-full max-w-[1400px] px-4 sm:px-6">
           <div
             className="pointer-events-auto flex w-fit items-center gap-1"
@@ -171,7 +252,7 @@ export function HeroSlider() {
                 role="tab"
                 aria-selected={i === index}
                 aria-label={`Go to slide ${i + 1}`}
-                onClick={() => api?.scrollTo(i)}
+                onClick={() => handleDotClick(i)}
                 className="group/btn flex h-8 cursor-pointer items-center px-1"
               >
                 <span

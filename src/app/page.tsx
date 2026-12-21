@@ -10,6 +10,7 @@ import {
 import { HeroSlider } from "@/components/HeroSlider";
 import { ProductCard } from "@/components/ProductCard";
 import { TrialSetButton } from "@/components/TrialSetButton";
+import { PillButton } from "@/components/ui/PillButton";
 import { products } from "@/data/products";
 import { formatINR } from "@/lib/utils";
 import tester1 from "@/assets/Pack-of-3.webp";
@@ -87,18 +88,18 @@ export default function Home() {
       <HeroSlider />
 
       {/* Value Badges Banner (Hidden on mobile to eliminate duplication; visible on desktop) */}
-      <section className="hidden md:block bg-ink text-background py-4 border-b border-white/5">
+      {/* <section className="hidden md:block bg-ink text-background py-4 border-b border-white/5">
         <div className="mx-auto grid w-full max-w-[1400px] grid-cols-2 gap-4 px-4 text-center text-[10px] font-semibold tracking-[0.2em] uppercase sm:px-6 md:grid-cols-4 select-none">
           <span>Free express shipping over ₹399</span>
           <span>Cash on delivery available</span>
           <span>8–10 hr extrait projection</span>
           <span>Cruelty-free &amp; handcrafted</span>
         </div>
-      </section>
+      </section> */}
 
       {/* Trial Set Feature Section */}
       <section className="mx-auto w-full max-w-[1400px] px-4 py-20 sm:px-6">
-        <div className="border-border grid border md:grid-cols-2 overflow-hidden bg-card">
+        <div className="border-border grid overflow-hidden rounded-[24px] border bg-card md:grid-cols-2">
           {/* Clickable Image Container */}
           <Link
             href={trialUrl}
@@ -116,7 +117,7 @@ export default function Home() {
           </Link>
 
           <div className="flex flex-col justify-center p-8 sm:p-12 lg:p-16">
-            <span className="bg-brand text-brand-foreground w-fit px-2.5 py-1 text-[10px] font-bold tracking-[0.25em] uppercase">
+            <span className="bg-brand text-brand-foreground w-fit rounded-full px-3 py-1 text-[10px] font-bold tracking-[0.25em] uppercase">
               Start Here
             </span>
 
@@ -144,7 +145,7 @@ export default function Home() {
               <span className="text-muted-foreground text-sm line-through">
                 {formatINR(599)}
               </span>
-              <span className="bg-primary text-primary-foreground px-2 py-0.5 text-[10px] font-bold tracking-widest uppercase">
+              <span className="bg-primary text-primary-foreground rounded-full px-3 py-1 text-[10px] font-bold tracking-widest uppercase">
                 Save 33%
               </span>
             </div>
@@ -152,12 +153,9 @@ export default function Home() {
             {/* Action Buttons Row */}
             <div className="mt-8 flex flex-wrap gap-3">
               {trial && <TrialSetButton product={trial} />}
-              <Link
-                href={trialUrl}
-                className="border-foreground/30 hover:bg-foreground hover:text-background border px-8 py-4 text-xs font-bold tracking-[0.25em] uppercase transition-colors"
-              >
+              <PillButton href={trialUrl} variant="outline" size="lg">
                 Details
-              </Link>
+              </PillButton>
             </div>
           </div>
         </div>

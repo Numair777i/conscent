@@ -6,6 +6,7 @@ import { useSession } from "next-auth/react";
 import { toast } from "sonner";
 import { Plus, Trash2, ArrowLeft, MapPin, Loader2, Edit2 } from "lucide-react";
 import { detectUserAddress } from "@/lib/location";
+import { ToggleSquash } from "@/components/ui/ToggleSquash";
 
 export const INDIAN_STATES = [
   "Andaman and Nicobar Islands",
@@ -605,19 +606,23 @@ export default function AccountAddressesPage() {
                 />
               </div>
 
-              <label className="flex items-center gap-2 cursor-pointer pt-2">
-                <input
-                  type="checkbox"
-                  checked={form.isDefault}
-                  onChange={(e) =>
-                    setForm({ ...form, isDefault: e.target.checked })
-                  }
-                  className="size-4 accent-brand cursor-pointer"
-                />
-                <span className="text-xs uppercase tracking-wider text-muted-foreground">
+              <div className="flex items-center justify-between gap-4 pt-2">
+                <label
+                  htmlFor="default-address-switch"
+                  className="cursor-pointer select-none text-xs uppercase tracking-wider text-muted-foreground"
+                >
                   Make this my default delivery address
-                </span>
-              </label>
+                </label>
+                <ToggleSquash
+                  id="default-address-switch"
+                  size="sm"
+                  variant="brand"
+                  checked={form.isDefault}
+                  onCheckedChange={(checked) =>
+                    setForm((prev) => ({ ...prev, isDefault: checked }))
+                  }
+                />
+              </div>
 
               <button
                 type="submit"

@@ -7,6 +7,9 @@ import bottle4 from "@/assets/bottle-4.jpg";
 import SA from "@/assets/Secret-Affair-Green.jpg";
 import SAbox from "@/assets/secret-affair-box.jpg";
 import liar from "@/assets/Liar.webp";
+import liarProduct from "@/assets/conscent-liar-1-product.jpg";
+import liarHero from "@/assets/conscent-liar-2-hero.jpg";
+import liarMood from "@/assets/conscent-liar-3-mood.jpg";
 import lumora from "@/assets/Lumora.webp";
 import satester from "@/assets/Secret-Affair.webp";
 import tester1 from "@/assets/Pack-of-3.webp";
@@ -97,6 +100,48 @@ export const products: Product[] = [
         compareAt: 899,
         inStock: true,
         images: [lumora2, lumora3, lumora4, lumora5], // 50 ML bottle photos
+      },
+    ],
+  },
+  {
+    id: "liar",
+    slug: "liar",
+    name: "Liar",
+    tagline: "Everything you heard is true.",
+    description:
+      "A sharp, magnetic extrait crafted to leave an unmistakable trail long after you walk out of the room.",
+    family: "WOODY / AMBER",
+    intensity: "HEAVY",
+    gender: "UNISEX",
+    image: liarProduct,
+    images: [liarProduct, liarHero, liarMood],
+    badge: "NEW DROP",
+    notes: [
+      { layer: "top", name: " Calabrian Bergamot " },
+      { layer: "top", name: "Sicilian Lemon" },
+      { layer: "top", name: "Blackcurrant Leaf Accord" },
+      { layer: "heart", name: "Pineapple Accord" },
+      { layer: "heart", name: "Pink Pepper" },
+      { layer: "heart", name: "Jasmine Accord" },
+      { layer: "base", name: "Birch" },
+      { layer: "base", name: "Patchouli" },
+      { layer: "base", name: "Musk Accord" },
+    ],
+    variants: [
+      {
+        id: "liar-8",
+        size: "8 ML",
+        price: 199,
+        inStock: true,
+        images: [liar], // 8 ML vial photo(s)
+      },
+      {
+        id: "liar-50",
+        size: "50 ML",
+        price: 699,
+        compareAt: 899,
+        inStock: true,
+        images: [liarProduct, liarHero, liarMood], // 50 ML bottle photo(s)
       },
     ],
   },

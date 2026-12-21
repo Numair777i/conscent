@@ -134,6 +134,9 @@ export async function PATCH(req: NextRequest) {
         );
       }
       order.shippingStatus = shippingStatus as ShippingStatus;
+      if (shippingStatus === "DELIVERED" && !order.deliveredAt) {
+        order.deliveredAt = new Date();
+      }
     }
 
     // Only update trackingNumber if an actual non-empty string is provided

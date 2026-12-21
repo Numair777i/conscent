@@ -18,10 +18,6 @@ export function Footer() {
             <p className="text-background/80 max-w-sm text-sm font-medium tracking-wide">
               Scent you can&apos;t say no to.
             </p>
-            <p className="text-background/50 max-w-sm text-xs leading-relaxed">
-              Handcrafted artisan extrait formulations. Formulated and
-              dispatched from New Delhi, delivered nationwide.
-            </p>
 
             {/* Verified Newsletter Signup */}
             <div className="pt-2">
@@ -33,6 +29,66 @@ export function Footer() {
                 pricing.
               </p>
               <NewsletterForm />
+            </div>
+
+            {/* Social Links */}
+            <div className="pt-3">
+              <h5 className="text-brand text-[11px] font-bold tracking-[0.25em] uppercase">
+                Follow Us
+              </h5>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <a
+                  href="https://www.instagram.com/conscentfragrances/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="CONSCENT on Instagram"
+                  className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-medium tracking-wide text-background/80 transition-colors hover:border-brand hover:bg-brand hover:text-brand-foreground"
+                >
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.75"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="size-4 shrink-0"
+                  >
+                    <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+                    <circle cx="12" cy="12" r="4" />
+                    <circle
+                      cx="17.5"
+                      cy="6.5"
+                      r="1"
+                      fill="currentColor"
+                      stroke="none"
+                    />
+                  </svg>
+                  <span>Instagram</span>
+                </a>
+
+                <a
+                  href="https://www.facebook.com/profile.php?id=61597024116084"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="CONSCENT on Facebook"
+                  className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-2 text-xs font-medium tracking-wide text-background/80 transition-colors hover:border-brand hover:bg-brand hover:text-brand-foreground"
+                >
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.75"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="size-4 shrink-0"
+                  >
+                    <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
+                  </svg>
+                  <span>Facebook</span>
+                </a>
+              </div>
             </div>
           </div>
 

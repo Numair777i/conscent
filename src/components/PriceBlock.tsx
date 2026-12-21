@@ -19,13 +19,13 @@ const STYLES = {
     price: "font-heading text-3xl font-bold text-black sm:text-4xl",
     original:
       "text-lg text-gray-500 line-through tabular-nums whitespace-nowrap",
-    badge: "px-2.5 py-1 text-[11px] tracking-[0.15em]",
+    badge: "px-3 py-1 text-[11px] tracking-[0.15em]",
   },
   card: {
     price: "font-heading text-xl font-bold text-black",
     original:
       "text-sm text-gray-500 line-through tabular-nums whitespace-nowrap",
-    badge: "px-1.5 py-0.5 text-[10px] tracking-[0.12em]",
+    badge: "px-2.5 py-0.5 text-[10px] tracking-[0.12em]",
   },
 } as const;
 
@@ -60,10 +60,10 @@ export function PriceBlock({
         )}
       </div>
 
-      {/* Black "SAVE X%" badge */}
+      {/* Black pill "SAVE X%" badge */}
       {onSale && percent > 0 && (
         <span
-          className={`bg-black font-bold uppercase text-white whitespace-nowrap shrink-0 ${s.badge}`}
+          className={`rounded-full bg-black font-bold uppercase text-white whitespace-nowrap shrink-0 ${s.badge}`}
         >
           Save {percent}%
         </span>

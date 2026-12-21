@@ -276,9 +276,9 @@ export function Navbar() {
         <Link
           href="/"
           onPointerDown={() => setInstantHref("/")}
-          className="font-heading text-2xl sm:text-3xl tracking-[0.18em] uppercase font-black cursor-pointer active:opacity-80 transition-opacity"
+          className="font-heading text-2xl sm:text-3xl tracking-[0.18em] uppercase font-black text-[#00000] cursor-pointer active:opacity-80 transition-opacity"
         >
-          CONS<span className="text-brand">CENT</span>
+          CONSCENT
         </Link>
 
         {/* Desktop Links */}

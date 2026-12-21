@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useCart } from "@/lib/store/cart";
 import type { Product } from "@/types";
 import { PriceBlock } from "@/components/PriceBlock";
+import { PillButton } from "@/components/ui/PillButton";
 
 interface ProductCardProps {
   product: Product;
@@ -15,17 +16,18 @@ interface ProductCardProps {
 export function ProductCard({ product }: ProductCardProps) {
   const addItem = useCart((s) => s.addItem);
 
-  // Default to lowest-priced entry variant (typically index 0: 10 ML)
-  const entryVariant =
+  const displayVariant =
+    product.variants.find((v) => /\b50\s*ml\b/i.test(v.size)) ??
     product.variants.reduce((prev, curr) =>
       curr.price < prev.price ? curr : prev,
-    ) ?? product.variants[0];
+    ) ??
+    product.variants[0];
 
   return (
-    <div className="group border-border bg-card relative flex flex-col border transition-colors hover:border-foreground/30">
+    <div className="group border-border bg-card relative flex flex-col overflow-hidden rounded-[24px] border transition-colors hover:border-foreground/30">
       {/* Badge */}
       {product.badge && (
-        <span className="bg-brand text-brand-foreground absolute top-0 left-0 z-10 px-2.5 py-1 text-[10px] font-bold tracking-[0.2em] uppercase">
+        <span className="bg-brand text-brand-foreground absolute top-3 left-3 z-10 rounded-full px-3 py-1 text-[10px] font-bold tracking-[0.2em] uppercase shadow-xs">
           {product.badge}
         </span>
       )}
@@ -33,7 +35,7 @@ export function ProductCard({ product }: ProductCardProps) {
       {/* Image Container with Next.js Optimization */}
       <Link
         href={`/parfums/${product.slug}`}
-        className="bg-muted relative block aspect-5/6 w-full overflow-hidden"
+        className="bg-muted relative block aspect-5/6 w-full overflow-hidden rounded-b-[18px]"
       >
         <Image
           src={product.image}
@@ -67,30 +69,29 @@ export function ProductCard({ product }: ProductCardProps) {
         <div className="mt-5 flex items-end justify-between gap-3">
           <div className="min-w-0">
             <p className="text-muted-foreground text-[10px] font-semibold tracking-[0.2em] uppercase">
-              {product.variants.length > 1
-                ? `From ${entryVariant.size}`
-                : entryVariant.size}
+              {displayVariant.size}
             </p>
             <PriceBlock
-              price={entryVariant.price}
-              compareAtPrice={entryVariant.compareAt}
+              price={displayVariant.price}
+              compareAtPrice={displayVariant.compareAt}
               size="card"
             />
           </div>
 
-          <button
-            type="button"
+          <PillButton
+            variant="ink"
+            size="icon"
             onClick={() => {
-              addItem(product, entryVariant, 1, true);
+              addItem(product, displayVariant, 1, true);
               toast.success(
-                `${product.name} (${entryVariant.size}) added to bag`,
+                `${product.name} (${displayVariant.size}) added to bag`,
               );
             }}
-            aria-label={`Add ${product.name} (${entryVariant.size}) to bag`}
-            className="bg-primary text-primary-foreground hover:bg-brand hover:text-brand-foreground flex size-10 sm:size-11 items-center justify-center transition-all cursor-pointer shadow-xs active:scale-95"
+            aria-label={`Add ${product.name} (${displayVariant.size}) to bag`}
+            className="hover:bg-brand hover:border-white/25 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_12px_28px_-6px_rgba(181,18,27,0.42)]"
           >
             <Plus className="size-5" />
-          </button>
+          </PillButton>
         </div>
       </div>
     </div>

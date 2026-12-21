@@ -13,8 +13,10 @@ import {
   X,
   Tag,
   Package,
+  Mail,
 } from "lucide-react";
 import AdminCouponsTab from "@/components/AdminCouponsTab";
+import { ToggleSquash } from "@/components/ui/ToggleSquash";
 
 interface OrderItem {
   productId: string;
@@ -46,6 +48,9 @@ interface AdminOrder {
   paymentStatus: "PENDING" | "PAID" | "FAILED";
   shippingStatus: ShippingStatus;
   trackingNumber?: string;
+  deliveredAt?: string;
+  feedbackEmailSentAt?: string;
+  feedbackEmailCount?: number;
   createdAt: string;
 }
 
@@ -94,6 +99,14 @@ export default function AdminDashboardClient({
     Record<string, ShippingStatus>
   >({});
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
+
+  // Tracks staged feedback email confirmation & in-flight request
+  const [stagedFeedbackOrderId, setStagedFeedbackOrderId] = useState<
+    string | null
+  >(null);
+  const [sendingFeedbackOrderId, setSendingFeedbackOrderId] = useState<
+    string | null
+  >(null);
 
   const fetchOrders = useCallback(async () => {
     setLoading(true);
@@ -212,6 +225,7 @@ export default function AdminDashboardClient({
                 ...o,
                 shippingStatus: status,
                 trackingNumber: trackingNumber || o.trackingNumber,
+                deliveredAt: data.order?.deliveredAt ?? o.deliveredAt,
               }
             : o,
         ),
@@ -239,6 +253,42 @@ export default function AdminDashboardClient({
       return;
     }
     await commitStatusUpdate(orderId, currentStatus, rawAwb);
+  };
+
+  const sendFeedbackEmail = async (orderId: string) => {
+    setSendingFeedbackOrderId(orderId);
+    try {
+      const res = await fetch("/api/admin/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to send feedback email");
+      }
+
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.orderId === orderId
+            ? {
+                ...o,
+                feedbackEmailSentAt: data.feedbackEmailSentAt,
+                feedbackEmailCount: data.feedbackEmailCount,
+              }
+            : o,
+        ),
+      );
+      setStagedFeedbackOrderId((curr) => (curr === orderId ? null : curr));
+      toast.success(`Feedback email sent for #${orderId}`);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Failed to send feedback email";
+      toast.error(message);
+    } finally {
+      setSendingFeedbackOrderId(null);
+    }
   };
 
   const filteredOrders = orders.filter((o) => {
@@ -375,6 +425,11 @@ export default function AdminDashboardClient({
               filteredOrders.map((o) => {
                 const staged = stagedStatus[o.orderId];
                 const isUpdating = updatingOrderId === o.orderId;
+                const hasCustomerEmail = Boolean(o.customer?.email?.trim());
+                const feedbackSent = Boolean(o.feedbackEmailSentAt);
+                const isFeedbackStaged = stagedFeedbackOrderId === o.orderId;
+                const isSendingFeedback = sendingFeedbackOrderId === o.orderId;
+                const feedbackCount = o.feedbackEmailCount ?? 0;
 
                 return (
                   <div
@@ -440,7 +495,7 @@ export default function AdminDashboardClient({
                       </div>
                     </div>
 
-                    {/* AWB Tracking & Status Flow */}
+                    {/* AWB Tracking, Feedback Email & Status Flow */}
                     <div className="flex flex-col justify-between gap-4 xl:w-[520px]">
                       <div className="border border-border p-3.5 bg-background">
                         <label className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground block mb-2">
@@ -488,6 +543,123 @@ export default function AdminDashboardClient({
                           <p className="mt-2 text-[10px] uppercase tracking-wider text-muted-foreground font-mono">
                             No carrier AWB assigned yet.
                           </p>
+                        )}
+                      </div>
+
+                      {/* Feedback Email Control (Manual per customer, anytime) */}
+                      <div className="border border-border p-3.5 bg-background space-y-2.5">
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <label
+                              htmlFor={`feedback-switch-${o.orderId}`}
+                              className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-foreground cursor-pointer select-none"
+                            >
+                              <Mail className="size-3.5 text-brand shrink-0" />
+                              Feedback Email
+                            </label>
+                            <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                              {!hasCustomerEmail ? (
+                                "No customer email on this order"
+                              ) : o.feedbackEmailSentAt ? (
+                                <>
+                                  Sent{" "}
+                                  {new Date(
+                                    o.feedbackEmailSentAt,
+                                  ).toLocaleString("en-IN", {
+                                    day: "numeric",
+                                    month: "short",
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                  })}
+                                  {feedbackCount > 1
+                                    ? ` (×${feedbackCount})`
+                                    : ""}
+                                </>
+                              ) : o.deliveredAt ? (
+                                <>
+                                  Delivered{" "}
+                                  {new Date(o.deliveredAt).toLocaleDateString(
+                                    "en-IN",
+                                    { day: "numeric", month: "short" },
+                                  )}{" "}
+                                  · Not sent yet
+                                </>
+                              ) : (
+                                "Not sent yet"
+                              )}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-2.5 shrink-0">
+                            {feedbackSent && hasCustomerEmail && (
+                              <button
+                                type="button"
+                                disabled={isSendingFeedback}
+                                onClick={() =>
+                                  setStagedFeedbackOrderId(o.orderId)
+                                }
+                                className="border border-border hover:border-brand px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest cursor-pointer transition-colors disabled:opacity-50"
+                              >
+                                Resend
+                              </button>
+                            )}
+                            <ToggleSquash
+                              id={`feedback-switch-${o.orderId}`}
+                              size="sm"
+                              variant="brand"
+                              checked={feedbackSent || isFeedbackStaged}
+                              disabled={
+                                feedbackSent ||
+                                isSendingFeedback ||
+                                !hasCustomerEmail
+                              }
+                              onCheckedChange={(checked) => {
+                                if (feedbackSent || !hasCustomerEmail) return;
+                                setStagedFeedbackOrderId(
+                                  checked ? o.orderId : null,
+                                );
+                              }}
+                            />
+                          </div>
+                        </div>
+
+                        {isFeedbackStaged && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 border border-amber-500/30 bg-amber-500/10 rounded-xs animate-in fade-in duration-150">
+                            <span className="text-xs text-foreground">
+                              {feedbackSent ? "Resend" : "Send"} feedback email
+                              to{" "}
+                              <strong className="font-mono">
+                                {o.customer.email}
+                              </strong>
+                              ?
+                              {o.shippingStatus !== "DELIVERED" && (
+                                <span className="block text-[10px] uppercase tracking-wider text-amber-700 mt-0.5">
+                                  Status is{" "}
+                                  {o.shippingStatus.replace(/_/g, " ")} — not
+                                  marked delivered yet
+                                </span>
+                              )}
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => sendFeedbackEmail(o.orderId)}
+                                disabled={isSendingFeedback}
+                                className="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 text-xs font-bold uppercase tracking-wider flex items-center gap-1 cursor-pointer transition-colors disabled:opacity-50"
+                              >
+                                <Check className="size-3.5" />
+                                {isSendingFeedback ? "Sending..." : "Send"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setStagedFeedbackOrderId(null)}
+                                disabled={isSendingFeedback}
+                                className="border border-border hover:bg-muted text-muted-foreground hover:text-foreground px-2 py-1.5 text-xs font-bold cursor-pointer transition-colors disabled:opacity-50"
+                              >
+                                <X className="size-3.5" />
+                              </button>
+                            </div>
+                          </div>
                         )}
                       </div>
 

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { ArrowRight, Loader2 } from "lucide-react";
+import { PillButton } from "@/components/ui/PillButton";
 
 export function NewsletterForm() {
   const [email, setEmail] = useState("");
@@ -38,27 +39,32 @@ export function NewsletterForm() {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="mt-4 flex max-w-sm gap-2">
+    <form
+      onSubmit={handleSubmit}
+      className="mt-4 flex max-w-sm items-center gap-2"
+    >
       <input
         type="email"
         required
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         placeholder="Enter your email"
-        className="w-full border border-white/10 bg-white/5 px-3 py-2 text-xs text-background outline-none placeholder:text-background/40 focus:border-brand transition-colors"
+        className="h-10 w-full rounded-full border border-white/15 bg-white/5 px-4 text-xs text-background outline-none placeholder:text-background/40 focus:border-brand transition-colors sm:h-11"
       />
-      <button
+      <PillButton
         type="submit"
+        variant="brand"
+        size="icon"
         disabled={loading}
-        className="bg-brand text-brand-foreground px-4 py-2 text-xs font-bold uppercase tracking-widest hover:opacity-90 disabled:opacity-50 transition cursor-pointer flex items-center justify-center shrink-0"
+        aria-label="Subscribe to Private Dispatch"
         title="Subscribe to Private Dispatch"
       >
         {loading ? (
-          <Loader2 className="size-3.5 animate-spin" />
+          <Loader2 className="size-4 animate-spin" />
         ) : (
-          <ArrowRight className="size-3.5" />
+          <ArrowRight className="size-4" />
         )}
-      </button>
+      </PillButton>
     </form>
   );
 }

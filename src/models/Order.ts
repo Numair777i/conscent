@@ -54,6 +54,9 @@ export interface IOrder extends Document {
   shippingStatus: ShippingStatus;
   trackingNumber?: string;
   carrier: string;
+  deliveredAt?: Date;
+  feedbackEmailSentAt?: Date;
+  feedbackEmailCount?: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -112,6 +115,9 @@ const OrderSchema = new Schema<IOrder>(
     },
     trackingNumber: { type: String, index: true },
     carrier: { type: String, default: "Delhivery Surface" },
+    deliveredAt: { type: Date },
+    feedbackEmailSentAt: { type: Date },
+    feedbackEmailCount: { type: Number, default: 0 },
   },
   {
     timestamps: true,
