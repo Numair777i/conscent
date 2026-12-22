@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/carousel";
 import { useCarouselGestures } from "@/hooks/use-carousel-gestures";
 import { FREE_SHIPPING_THRESHOLD } from "@/lib/shipping";
+import { trackMetaEvent } from "@/lib/meta-pixel";
 import {
   Minus,
   Plus,
@@ -83,8 +84,26 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
   const addItem = useCart((s) => s.addItem);
   const openCart = useCart((s) => s.open);
 
+  // Fire Meta Pixel ViewContent when the product page loads or variant changes
+  useEffect(() => {
+    trackMetaEvent("ViewContent", {
+      content_name: product.name,
+      content_ids: [product.id],
+      content_type: "product",
+      value: selectedVariant.price,
+      currency: "INR",
+    });
+  }, [product.id, product.name, selectedVariant.price]);
+
   const handleAddToCart = () => {
     addItem(product, selectedVariant, quantity, true);
+    trackMetaEvent("AddToCart", {
+      content_name: product.name,
+      content_ids: [product.id],
+      content_type: "product",
+      value: selectedVariant.price * quantity,
+      currency: "INR",
+    });
     toast.success(`${product.name} (${selectedVariant.size}) added to bag`, {
       action: {
         label: "View Bag",

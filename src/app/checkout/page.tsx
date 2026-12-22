@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { trackMetaEvent } from "@/lib/meta-pixel";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -511,6 +512,15 @@ export default function CheckoutPage() {
             });
 
             const verifyData = await verifyRes.json();
+            if (verifyRes.ok) {
+              trackMetaEvent("Purchase", {
+                content_ids: items.map((i) => i.productId),
+                content_type: "product",
+                num_items: items.reduce((sum, i) => sum + i.qty, 0),
+                value: total,
+                currency: "INR",
+              });
+            }
             clearCart();
 
             const finalOrderId = verifyData?.orderId || orderData.dbOrderId;
@@ -550,6 +560,15 @@ export default function CheckoutPage() {
         setSubmitting(false);
         return;
       }
+
+      trackMetaEvent("InitiateCheckout", {
+        content_ids: items.map((i) => i.productId),
+        content_type: "product",
+        num_items: items.reduce((sum, i) => sum + i.qty, 0),
+        value: total,
+        currency: "INR",
+      });
+
       const paymentObject = new window.Razorpay(options);
       paymentObject.open();
     } catch (err) {

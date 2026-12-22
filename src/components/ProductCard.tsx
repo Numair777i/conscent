@@ -5,6 +5,7 @@ import Image from "next/image";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useCart } from "@/lib/store/cart";
+import { trackMetaEvent } from "@/lib/meta-pixel";
 import type { Product } from "@/types";
 import { PriceBlock } from "@/components/PriceBlock";
 import { PillButton } from "@/components/ui/PillButton";
@@ -83,6 +84,13 @@ export function ProductCard({ product }: ProductCardProps) {
             size="icon"
             onClick={() => {
               addItem(product, displayVariant, 1, true);
+              trackMetaEvent("AddToCart", {
+                content_name: product.name,
+                content_ids: [product.id],
+                content_type: "product",
+                value: displayVariant.price,
+                currency: "INR",
+              });
               toast.success(
                 `${product.name} (${displayVariant.size}) added to bag`,
               );
