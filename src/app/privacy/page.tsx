@@ -5,7 +5,7 @@ export default function PrivacyPolicyPage() {
         Privacy Policy
       </h1>
       <p className="text-muted-foreground mt-2 text-xs uppercase tracking-widest">
-        Last updated: October 2026
+        Last updated: December 2026
       </p>
 
       <div className="mt-8 space-y-6 text-sm leading-relaxed text-muted-foreground">
@@ -61,8 +61,8 @@ export default function PrivacyPolicyPage() {
           </p>
           <p className="mt-2">
             To diagnose interface usability issues, eliminate navigation
-            friction, and understand catalog engagement, we partner with
-            behavioral analytics providers:
+            friction, measure ad performance, and understand catalog engagement,
+            we partner with analytics and advertising providers:
           </p>
           <ul className="mt-2 list-disc pl-5 space-y-2">
             <li>
@@ -90,10 +90,32 @@ export default function PrivacyPolicyPage() {
               </a>
               .
             </li>
+            <li>
+              <strong>Meta Pixel (Facebook &amp; Instagram Ads):</strong> We use
+              the Meta Pixel to measure the effectiveness of our advertising
+              campaigns, understand actions taken on our site (such as product
+              views, bag additions, and completed orders), and deliver relevant
+              ads on Meta platforms. With Automatic Advanced Matching enabled,
+              limited customer details provided during checkout (such as email
+              address or phone number) are{" "}
+              <strong>cryptographically hashed</strong> in your browser before
+              being shared with Meta for attribution and audience matching.
+              Learn more in the{" "}
+              <a
+                href="https://www.facebook.com/privacy/policy/"
+                target="_blank"
+                rel="noreferrer"
+                className="text-foreground font-semibold underline underline-offset-4 hover:text-brand"
+              >
+                Meta Privacy Policy
+              </a>
+              .
+            </li>
           </ul>
           <p className="mt-2">
             You can modify, block, or clear your browser’s cookie preferences at
-            any time through your device settings.
+            any time through your device settings, or manage ad preferences
+            directly in your Meta account settings.
           </p>
         </section>
 
@@ -129,7 +151,8 @@ export default function PrivacyPolicyPage() {
             third-party data brokers or marketing services. Your data is shared
             solely with verified service providers essential to fulfilling your
             purchase (logistics networks for transit delivery, Razorpay for
-            payment processing, and email infrastructure providers).
+            payment processing, and email infrastructure providers) or measuring
+            site and ad performance as outlined in Section 3.
           </p>
         </section>
 
